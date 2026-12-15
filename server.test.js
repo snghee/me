@@ -4,6 +4,7 @@ const { spawnSync } = require('node:child_process');
 const fs = require('node:fs');
 const net = require('node:net');
 const vm = require('node:vm');
+const buildWikiLinks = require('./graph-links');
 
 let app;
 let server;
@@ -100,6 +101,56 @@ test('HTML escaping neutralizes quotes in user-controlled text', () => {
     );
 });
 
+test('builds graph edges from real Obsidian wikilinks', () => {
+    const nodes = [
+        { id: 'notes/start', path: 'Notes/Start.md' },
+        { id: 'notes/target', path: 'Notes/Target.md' },
+        { id: 'archive/target', path: 'Archive/Target.md' },
+        { id: 'root', path: 'Root.md' },
+    ];
+    const contents = new Map([
+        ['Notes/Start.md', [
+            '---',
+            'tags: [design]',
+            '---',
+            '[[Target#Overview|Friendly name]]',
+            '![[../Root]]',
+            '[[Archive/Target]]',
+            '```md',
+            '[[Missing note]]',
+            '```',
+            '`[[Also missing]]`',
+        ].join('\n')],
+        ['Notes/Target.md', '[[Start]]'],
+        ['Archive/Target.md', ''],
+        ['Root.md', ''],
+    ]);
+
+    assert.deepEqual(buildWikiLinks(nodes, contents), [
+        { source: 'notes/start', target: 'notes/target', type: 'wiki' },
+        { source: 'notes/start', target: 'root', type: 'wiki' },
+        { source: 'notes/start', target: 'archive/target', type: 'wiki' },
+    ]);
+});
+
+test('resolves duplicate note names relative to the source folder', () => {
+    const nodes = [
+        { id: 'notes/home', path: 'Notes/Home.md' },
+        { id: 'notes/topic', path: 'Notes/Topic.md' },
+        { id: 'archive/topic', path: 'Archive/Topic.md' },
+    ];
+    const contents = new Map([
+        ['Notes/Home.md', '[[Topic]] [[Archive/Topic]]'],
+        ['Notes/Topic.md', ''],
+        ['Archive/Topic.md', ''],
+    ]);
+
+    assert.deepEqual(buildWikiLinks(nodes, contents), [
+        { source: 'notes/home', target: 'notes/topic', type: 'wiki' },
+        { source: 'notes/home', target: 'archive/topic', type: 'wiki' },
+    ]);
+});
+
 test('refuses an insecure public origin in production', () => {
     const result = spawnSync(process.execPath, ['-e', "require('./server')"], {
         cwd: __dirname,
@@ -171,6 +222,10 @@ test('serves frontend assets without exposing server source files', async () => 
     assert.equal(script.status, 200);
     assert.match(script.headers.get('content-type'), /javascript/);
     assert.match(await script.text(), /function escHtml/);
+
+    const graphLinks = await request('/graph-links.js');
+    assert.equal(graphLinks.status, 200);
+    assert.match(await graphLinks.text(), /function buildWikiLinks/);
 
     const response = await request('/server.js');
     assert.equal(response.status, 404);

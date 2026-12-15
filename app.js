@@ -1482,7 +1482,7 @@ async function initObsidianGraph() {
   try {
     // GitHub 트리에서 노드 생성
     const tree = await ghGetTree();
-    // 파일 목록 + frontmatter tags 추출 (병렬 로드, 최대 20개)
+    // Load note contents with bounded concurrency so static hosting can build real wiki links.
     const rawNodes = tree
       .filter(f => !f.path.startsWith('.'))
       .map(f => {
@@ -1492,31 +1492,39 @@ async function initObsidianGraph() {
         return { id: f.path.replace(/\.md$/, ''), name, path: f.path, folder, tags: [] };
       });
 
-    // 최대 30개 파일에서 frontmatter tags 병렬 로드
-    const loadLimit = Math.min(rawNodes.length, 30);
-    await Promise.allSettled(rawNodes.slice(0, loadLimit).map(async n => {
-      try {
-        const raw = await ghGetRawFile(n.path);
-        const fm = raw.match(/^---[\s\S]*?---/);
-        if (fm) {
-          const fmText = fm[0];
-          // [tag1, tag2] 인라인 배열 형식
-          const inlineArr = fmText.match(/^tags:\s*\[([^\]]+)\]/im);
-          if (inlineArr) {
-            n.tags = inlineArr[1].split(',').map(t=>t.trim().replace(/^['"]|['"]$/g,'')).filter(Boolean);
-          } else {
-            // block 리스트 형식 (- tag)
-            const blockM = fmText.match(/^tags:\s*\n((?:[ \t]*-[ \t]*[^\n]+\n?)+)/im);
-            if (blockM) {
-              n.tags = [...blockM[1].matchAll(/^[ \t]*-[ \t]*(.+)/gm)].map(m=>m[1].trim());
+    const noteContents = new Map();
+    const failedNotePaths = [];
+    let nextNoteIndex = 0;
+    const workerCount = Math.min(8, rawNodes.length);
+    await Promise.all(Array.from({ length: workerCount }, async () => {
+      while (nextNoteIndex < rawNodes.length) {
+        const note = rawNodes[nextNoteIndex++];
+        try {
+          const raw = await ghGetRawFile(note.path);
+          noteContents.set(note.path, raw);
+          const fm = raw.match(/^---[\s\S]*?---/);
+          if (fm) {
+            const fmText = fm[0];
+            // [tag1, tag2] 인라인 배열 형식
+            const inlineArr = fmText.match(/^tags:\s*\[([^\]]+)\]/im);
+            if (inlineArr) {
+              note.tags = inlineArr[1].split(',').map(t=>t.trim().replace(/^['"]|['"]$/g,'')).filter(Boolean);
             } else {
-              // 공백/쉼표 구분 인라인
-              const plainM = fmText.match(/^tags:\s*([^\n\[{]+)/im);
-              if (plainM) n.tags = plainM[1].split(/[,\s]+/).map(t=>t.trim()).filter(Boolean);
+              // block 리스트 형식 (- tag)
+              const blockM = fmText.match(/^tags:\s*\n((?:[ \t]*-[ \t]*[^\n]+\n?)+)/im);
+              if (blockM) {
+                note.tags = [...blockM[1].matchAll(/^[ \t]*-[ \t]*(.+)/gm)].map(m=>m[1].trim());
+              } else {
+                // 공백/쉼표 구분 인라인
+                const plainM = fmText.match(/^tags:\s*([^\n\[{]+)/im);
+                if (plainM) note.tags = plainM[1].split(/[,\s]+/).map(t=>t.trim()).filter(Boolean);
+              }
             }
           }
+        } catch (error) {
+          failedNotePaths.push(note.path);
         }
-      } catch(e) {}
+      }
     }));
 
     const nodes = rawNodes.map(n => ({ ...n, isTag: false }));
@@ -1534,19 +1542,15 @@ async function initObsidianGraph() {
     }));
     const allNodes = [...nodes, ...tagNodes];
 
-    // ── 링크: 폴더 기반(folder) + 태그 기반(tag) ──
-    const links = [];
-    const linkSet = new Set();
+    // Build note-to-note links from actual Obsidian wikilinks, then add tag relationships.
+    const links = buildWikiLinks(nodes, noteContents);
+    const linkSet = new Set(
+      links.map(link => `${[link.source, link.target].sort().join('||')}|${link.type}`)
+    );
     const addLink = (a, b, type) => {
       const key = [a,b].sort().join('||') + '|' + type;
       if (!linkSet.has(key)) { linkSet.add(key); links.push({ source: a, target: b, type }); }
     };
-    // 같은 폴더끼리 연결
-    const folderMap = {};
-    nodes.forEach(n => { if(!folderMap[n.folder]) folderMap[n.folder]=[]; folderMap[n.folder].push(n.id); });
-    Object.values(folderMap).forEach(ids => {
-      for (let i = 0; i < ids.length-1; i++) addLink(ids[i], ids[i+1], 'folder');
-    });
     // 파일 → 태그 노드 연결
     nodes.forEach(n => {
       (n.tags||[]).forEach(t => {
@@ -1556,6 +1560,10 @@ async function initObsidianGraph() {
 
     drawGraph(svg, allNodes, links);
     document.getElementById('graph-wrap').classList.add('loaded');
+    if (failedNotePaths.length) {
+      console.warn(`Could not load ${failedNotePaths.length} Markdown files for graph links.`);
+      showToast(`${failedNotePaths.length}개 노트 내용을 읽지 못해 연결 일부가 생략되었습니다.`, true);
+    }
     // 버튼 아이콘 현재 스타일로 동기화
     const sb = document.getElementById('graph-style-btn');
     if (sb) { sb.textContent = _graphStyles[_graphStyle]; sb.title = _graphLabels[_graphStyle]; }

@@ -22,6 +22,7 @@ GitHub 로그인이 필요한 기능은 비공개 Vault 조회, GitHub 저장·�
 브라우저
 └── index.html
     ├── styles.css: 메뉴, 대시보드, 그래프 및 반응형 스타일
+    ├── graph-links.js: Markdown Obsidian 위키링크를 그래프 연결로 변환
     └── app.js: 메뉴, D3 지식 그래프, 문서 편집 및 API 연동
          │
          ▼
@@ -43,6 +44,7 @@ Node.js / Express
 | `index.html` | 페이지 구조와 외부 라이브러리 및 정적 자산 연결 |
 | `styles.css` | 페이지 전체 스타일, 그래프 대시보드 및 반응형 레이아웃 |
 | `app.js` | 메뉴, D3 그래프, Markdown 편집기, 로그인 및 브라우저 측 GitHub/Google 연동 |
+| `graph-links.js` | Markdown의 `[[위키링크]]`를 해석해 그래프의 실제 노트 간 연결 생성 |
 | `server.js` | Express 앱, 보안 헤더·요청 검사, OAuth, 세션, GitHub API 프록시 및 로컬 파일 API |
 | `server.test.js` | Node 내장 테스트 러너를 이용한 서버·인증·경로·요청 검증 테스트 |
 | `package.json` | Node 버전 조건, 시작·테스트 명령 및 의존성 정의 |

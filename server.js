@@ -163,6 +163,10 @@ app.get('/styles.css', (req, res) => {
     res.sendFile(path.join(__dirname, 'styles.css'));
 });
 
+app.get('/graph-links.js', (req, res) => {
+    res.sendFile(path.join(__dirname, 'graph-links.js'));
+});
+
 app.get('/app.js', (req, res) => {
     res.sendFile(path.join(__dirname, 'app.js'));
 });
