@@ -334,6 +334,21 @@ function showDashboard() {
           <p class="hero-description">노트와 아이디어가 이어지는 모습을 둘러보세요. 그래프의 노드를 선택하면 해당 문서를 열 수 있습니다.</p>
         </div>
       </div>
+      <aside class="graph-status-card" aria-label="지식 그래프 현황">
+        <div class="graph-status-header">
+          <span>KNOWLEDGE MAP</span>
+          <span class="graph-sync-status" id="graph-sync-status">SYNCING</span>
+        </div>
+        <div class="graph-status-stats">
+          <div><strong id="graph-note-count">—</strong><span>노트</span></div>
+          <div><strong id="graph-wiki-count">—</strong><span>위키링크</span></div>
+          <div><strong id="graph-tag-count">—</strong><span>태그 연결</span></div>
+        </div>
+        <div class="graph-legend">
+          <span><i class="graph-legend-dot graph-legend-wiki"></i>실제 노트 링크</span>
+          <span><i class="graph-legend-dot graph-legend-tag"></i>공통 태그</span>
+        </div>
+      </aside>
       <svg id="obs-graph"></svg>
       <div class="graph-tooltip" id="graph-tooltip"></div>
       <div class="hero-hint"><span class="hero-hint-icon">↗</span> 노드를 클릭해 문서를 열고, 드래그해 그래프를 탐색하세요</div>
@@ -1470,6 +1485,8 @@ async function initObsidianGraph() {
   const wrap = document.getElementById('graph-wrap');
   const svg  = document.getElementById('obs-graph');
   if (!svg || !wrap) return;
+  const syncStatus = document.getElementById('graph-sync-status');
+  if (syncStatus) syncStatus.textContent = 'SYNCING';
 
   // wrap 크기가 0이면 잠깐 기다리기
   if (wrap.offsetWidth === 0) {
@@ -1558,6 +1575,13 @@ async function initObsidianGraph() {
       });
     });
 
+    const wikiLinkCount = links.filter(link => link.type === 'wiki').length;
+    const tagLinkCount = links.filter(link => link.type === 'tag').length;
+    document.getElementById('graph-note-count').textContent = nodes.length.toLocaleString();
+    document.getElementById('graph-wiki-count').textContent = wikiLinkCount.toLocaleString();
+    document.getElementById('graph-tag-count').textContent = tagLinkCount.toLocaleString();
+    if (syncStatus) syncStatus.textContent = failedNotePaths.length ? 'PARTIAL' : 'LIVE';
+
     drawGraph(svg, allNodes, links);
     document.getElementById('graph-wrap').classList.add('loaded');
     if (failedNotePaths.length) {
@@ -1568,6 +1592,7 @@ async function initObsidianGraph() {
     const sb = document.getElementById('graph-style-btn');
     if (sb) { sb.textContent = _graphStyles[_graphStyle]; sb.title = _graphLabels[_graphStyle]; }
   } catch(e) {
+    if (syncStatus) syncStatus.textContent = 'ERROR';
     svg.innerHTML = `<text x="50%" y="50%" text-anchor="middle" fill="#e74c3c" font-size="12" dy=".3em">⚠️ GitHub 연결 실패: ${escHtml(e.message)}</text>`;
   }
 }
@@ -1962,7 +1987,7 @@ function drawGlobe(svgEl, nodes, links) {
   hlGr.append('stop').attr('offset','100%').attr('stop-color','rgba(0,0,0,0)');
 
   const mkGlow=(id,blur)=>{const f=defs.append('filter').attr('id',id).attr('x','-80%').attr('y','-80%').attr('width','260%').attr('height','260%');f.append('feGaussianBlur').attr('in','SourceGraphic').attr('stdDeviation',blur).attr('result','blur');const m=f.append('feMerge');m.append('feMergeNode').attr('in','blur');m.append('feMergeNode').attr('in','SourceGraphic');};
-  mkGlow('gb-nf',2.5);mkGlow('gb-nt',5);mkGlow('gb-halo',12);
+  mkGlow('gb-nf',2.5);mkGlow('gb-nt',5);mkGlow('gb-halo',12);mkGlow('gb-link-glow',1.8);
 
   svg.append('circle').attr('cx',CX).attr('cy',CY).attr('r',R+22).attr('fill','none').attr('stroke','rgba(80,140,255,0.06)').attr('stroke-width',28).attr('filter','url(#gb-halo)');
   svg.append('circle').attr('cx',CX).attr('cy',CY).attr('r',R+6).attr('fill','none').attr('stroke','rgba(100,170,255,0.12)').attr('stroke-width',7);
@@ -2005,7 +2030,12 @@ function drawGlobe(svgEl, nodes, links) {
 
   const nodeById={}; nodes.forEach(n=>{nodeById[n.id]=n;});
   const linkData=links.map(l=>({src:nodeById[typeof l.source==='object'?l.source.id:l.source],tgt:nodeById[typeof l.target==='object'?l.target.id:l.target],type:l.type})).filter(l=>l.src&&l.tgt);
-  const linkEls=linkData.map(l=>linkLayer.append('line').attr('stroke',l.type==='tag'?'rgba(74,222,128,0.55)':'rgba(160,200,255,0.2)').attr('stroke-width',l.type==='tag'?1.2:0.7).attr('stroke-dasharray',l.type==='tag'?'4,3':'none').attr('stroke-linecap','round'));
+  const linkEls=linkData.map(l=>linkLayer.append('line')
+    .attr('stroke',l.type==='tag'?'#6ee7b7':'#7dd3fc')
+    .attr('stroke-width',l.type==='tag'?1.35:1.55)
+    .attr('stroke-dasharray',l.type==='tag'?'3,5':'none')
+    .attr('stroke-linecap','round')
+    .attr('filter','url(#gb-link-glow)'));
 
   const nodeGroups=[];
   nodes.forEach(n=>{
@@ -2042,7 +2072,8 @@ function drawGlobe(svgEl, nodes, links) {
     linkEls.forEach((line,i)=>{
       const l=linkData[i];
       if(!l.src._vis&&!l.tgt._vis){line.style('display','none');return;}
-      line.style('display',null).attr('x1',l.src._px).attr('y1',l.src._py).attr('x2',l.tgt._px).attr('y2',l.tgt._py).attr('opacity',Math.max(0,(Math.min(l.src._pz||0,l.tgt._pz||0)+0.1)*0.9));
+      const depth=Math.min(l.src._pz,l.tgt._pz);
+      line.style('display',null).attr('x1',l.src._px).attr('y1',l.src._py).attr('x2',l.tgt._px).attr('y2',l.tgt._py).attr('opacity',Math.max(0,Math.min(0.92,(depth+0.05)*1.25)));
     });
   }
 
@@ -2084,7 +2115,7 @@ function _attachNodeEvents(ng, n, nodeR, nodeColor, lc, links, linkData, linkEls
       }
       const conn=new Set([n.id]);
       links.forEach(l=>{const s=l.source?.id||l.source,t2=l.target?.id||l.target;if(s===n.id)conn.add(t2);if(t2===n.id)conn.add(s);});
-      linkEls.forEach((line,i)=>{const l=linkData[i],hit=l.src.id===n.id||l.tgt.id===n.id;line.attr('stroke',hit?(l.type==='tag'?'rgba(74,222,128,0.95)':'rgba(200,225,255,0.9)'):(l.type==='tag'?'rgba(74,222,128,0.05)':'rgba(160,200,255,0.03)')).attr('stroke-width',hit?2.5:0.25);});
+      linkEls.forEach((line,i)=>{const l=linkData[i],hit=l.src.id===n.id||l.tgt.id===n.id;line.attr('stroke',hit?(l.type==='tag'?'#6ee7b7':'#e0f2fe'):(l.type==='tag'?'rgba(110,231,183,0.04)':'rgba(125,211,252,0.04)')).attr('stroke-width',hit?2.5:0.25);});
       nodeLayer.selectAll('circle.nbody').attr('fill-opacity',0.07);
       conn.forEach(id=>{nodeLayer.selectAll('circle.nbody').filter(function(d2){return d2&&d2.id===id;}).attr('fill-opacity',0.95);});
       ng.select('circle.nbody').attr('fill-opacity',1);
@@ -2093,7 +2124,7 @@ function _attachNodeEvents(ng, n, nodeR, nodeColor, lc, links, linkData, linkEls
     .on('mousemove',e=>{tooltip.style.left=(e.clientX+16)+'px';tooltip.style.top=(e.clientY-38)+'px';})
     .on('mouseout',()=>{
       tooltip.style.display='none';
-      linkEls.forEach((line,i)=>{const l=linkData[i];line.attr('stroke',l.type==='tag'?'rgba(74,222,128,0.55)':'rgba(160,200,255,0.2)').attr('stroke-width',l.type==='tag'?1.2:0.7);});
+      linkEls.forEach((line,i)=>{const l=linkData[i];line.attr('stroke',l.type==='tag'?'#6ee7b7':'#7dd3fc').attr('stroke-width',l.type==='tag'?1.35:1.55);});
       nodeLayer.selectAll('circle.nbody').attr('fill-opacity',function(d2){return d2?.isTag?0.95:0.88;});
       ng.select('circle.nhalo').attr('stroke-opacity',n.isTag?0.5:0.22).attr('r',nodeR(n)+(n.isTag?7:5));
     })

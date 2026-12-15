@@ -43,6 +43,21 @@
           <p class="hero-description">노트와 아이디어가 이어지는 모습을 둘러보세요. 그래프의 노드를 선택하면 해당 문서를 열 수 있습니다.</p>
         </div>
       </div>
+      <aside class="graph-status-card" aria-label="지식 그래프 현황">
+        <div class="graph-status-header">
+          <span>KNOWLEDGE MAP</span>
+          <span class="graph-sync-status" id="graph-sync-status">SYNCING</span>
+        </div>
+        <div class="graph-status-stats">
+          <div><strong id="graph-note-count">—</strong><span>노트</span></div>
+          <div><strong id="graph-wiki-count">—</strong><span>위키링크</span></div>
+          <div><strong id="graph-tag-count">—</strong><span>태그 연결</span></div>
+        </div>
+        <div class="graph-legend">
+          <span><i class="graph-legend-dot graph-legend-wiki"></i>실제 노트 링크</span>
+          <span><i class="graph-legend-dot graph-legend-tag"></i>공통 태그</span>
+        </div>
+      </aside>
       <svg id="obs-graph"></svg>
       <div class="graph-tooltip" id="graph-tooltip"></div>
       <div class="hero-hint"><span class="hero-hint-icon">↗</span> 노드를 클릭해 문서를 열고, 드래그해 그래프를 탐색하세요</div>
