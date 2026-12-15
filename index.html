@@ -426,11 +426,24 @@ function googleSignOut() {
 }
 
 /* ── 네브바 로그인 버튼 업데이트 ── */
+function isGitHubPagesDeployment() {
+  return window.location.hostname.endsWith('.github.io');
+}
+
+function showGitHubHostingNotice() {
+  alert('GitHub Pages에서는 로그인 서버가 실행되지 않습니다.\nExpress 서버를 Node 호스팅에 배포한 뒤 해당 주소에서 GitHub 로그인하세요.');
+}
+
 async function updateGithubAuthButton() {
   const btn = document.getElementById('github-login-btn');
   if (!btn) return;
   btn.textContent = 'GitHub 로그인';
   btn.title = 'GitHub 계정으로 로그인';
+  if (isGitHubPagesDeployment()) {
+    btn.title = 'Node 호스팅 배포가 필요한 GitHub 로그인';
+    btn.onclick = showGitHubHostingNotice;
+    return;
+  }
   btn.onclick = () => window.location.assign('/auth/github');
 
   try {
@@ -1366,7 +1379,11 @@ async function populateObsidianMenu(dd) {
       if (pvErr.message.includes('GitHub 로그인')) {
         const loginBtn = makeDdItem('🔐 GitHub 로그인', () => {
           closeAll();
-          window.location.assign('/auth/github');
+          if (isGitHubPagesDeployment()) {
+            showGitHubHostingNotice();
+          } else {
+            window.location.assign('/auth/github');
+          }
         });
         loginBtn.style.cssText += ';color:#64b5f6;font-size:12px;';
         dd.appendChild(loginBtn);
