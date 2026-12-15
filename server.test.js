@@ -89,8 +89,8 @@ async function request(path, options = {}) {
 }
 
 test('HTML escaping neutralizes quotes in user-controlled text', () => {
-    const indexHtml = fs.readFileSync(require.resolve('./index.html'), 'utf8');
-    const match = indexHtml.match(/function escHtml\(str\) \{[\s\S]*?\n\}/);
+    const appScript = fs.readFileSync(require.resolve('./app.js'), 'utf8');
+    const match = appScript.match(/function escHtml\(str\) \{[\s\S]*?\n\}/);
     assert.ok(match);
     const context = vm.createContext({});
     vm.runInContext(`${match[0]}; globalThis.escapeHtml = escHtml;`, context);
@@ -161,7 +161,17 @@ test('rejects hostile origins before parsing oversized request bodies', async ()
     assert.equal(response.status, 403);
 });
 
-test('does not expose server source files', async () => {
+test('serves frontend assets without exposing server source files', async () => {
+    const styles = await request('/styles.css');
+    assert.equal(styles.status, 200);
+    assert.match(styles.headers.get('content-type'), /text\/css/);
+    assert.match(await styles.text(), /\.hero-graph/);
+
+    const script = await request('/app.js');
+    assert.equal(script.status, 200);
+    assert.match(script.headers.get('content-type'), /javascript/);
+    assert.match(await script.text(), /function escHtml/);
+
     const response = await request('/server.js');
     assert.equal(response.status, 404);
 });

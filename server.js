@@ -159,6 +159,14 @@ app.get('/', (req, res) => {
     res.sendFile(path.join(__dirname, 'index.html'));
 });
 
+app.get('/styles.css', (req, res) => {
+    res.sendFile(path.join(__dirname, 'styles.css'));
+});
+
+app.get('/app.js', (req, res) => {
+    res.sendFile(path.join(__dirname, 'app.js'));
+});
+
 app.get('/auth/github', (req, res) => {
     const config = getGitHubOAuthConfig();
     if (config.error) return res.status(503).send(config.error);
