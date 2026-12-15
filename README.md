@@ -1,21 +1,21 @@
-# me
+# SBJ DNX 내부 자료 포털
 
-## 문서 번역 프로그램
+Express 기반 Node.js 포털로 옵시디안 문서를 조회하고 GitHub 저장소를 통해 Markdown을 저장·삭제합니다.
 
-Python 기반 GUI 번역 앱입니다.
+## 주요 기능
 
-### 실행 방법
-1. 의존성 설치
-   - /home/codespace/.python/current/bin/python -m pip install -r requirements.txt
-2. 실행
-   - /home/codespace/.python/current/bin/python translator_app.py
+- GitHub OAuth로 소유자 계정만 로그인
+- 로컬 옵시디안 Vault의 Markdown 파일 목록 및 내용 조회
+- `my_token/` 아래의 비공개 Vault 읽기
+- `snghee/Obsidian` 저장소의 Markdown 생성·수정·삭제
+- 문서 그래프와 로컬 브라우저 편집기 제공
 
-### 지원 형식
-- TXT
-- DOCX
-- PDF
-- PPTX
+## 실행
 
-### 출력 규칙
-- 번역 결과 파일명은 원본 파일명 + _일어 또는 _한국어로 저장됩니다.
-- DOCX/PPTX 안의 이미지가 포함된 경우 원본 이미지가 유지됩니다.
+```bash
+npm ci
+npm test
+npm start
+```
+
+기본 주소는 `http://127.0.0.1:3000`입니다. 운영 환경 설정과 배포 절차는 [DEPLOYMENT.md](DEPLOYMENT.md)를 참고하세요.

@@ -5,7 +5,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>SBJ DNX 내부 자료 포털</title>
-<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/github-markdown-css/5.2.0/github-markdown.min.css">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/github-markdown-css/5.2.0/github-markdown.min.css" integrity="sha384-zUAQFRgml+j+4d7Ykt5xTJYa8Sxiy6nWnChSjY3qc6E6ube/NBjRM7RnVBJ9G4Cn" crossorigin="anonymous">
 <style>
 * { margin:0; padding:0; box-sizing:border-box; }
 html, body { height:100%; overflow:hidden; }
@@ -272,17 +272,18 @@ body { font-family:'Segoe UI',Tahoma,Geneva,Verdana,sans-serif; display:flex; fl
   .stats-grid { grid-template-columns:repeat(3,1fr); gap:8px; }
 }
 </style>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/d3/7.8.5/d3.min.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/topojson-client@3/dist/topojson.min.js"></script>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/marked/9.1.6/marked.min.js"></script>
-<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/styles/github.min.css">
-<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/d3/7.8.5/d3.min.js" integrity="sha384-su5kReKyYlIFrI62mbQRKXHzFobMa7BHp1cK6julLPbnYcCW9NIZKJiTODjLPeDh" crossorigin="anonymous"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/marked/9.1.6/marked.min.js" integrity="sha384-odPBjvtXVM/5hOYIr3A1dB+flh0c3wAT3bSesIOqEGmyUA4JoKf/YTWy0XKOYAY7" crossorigin="anonymous"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/dompurify/3.2.6/purify.min.js" integrity="sha384-JEyTNhjM6R1ElGoJns4U2Ln4ofPcqzSsynQkmEc/KGy6336qAZl70tDLufbkla+3" crossorigin="anonymous"></script>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/styles/github.min.css" integrity="sha384-eFTL69TLRZTkNfYZOLM+G04821K1qZao/4QLJbet1pP4tcF+fdXq/9CdqAbWRl/L" crossorigin="anonymous">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js" integrity="sha384-F/bZzf7p3Joyp5psL90p/p89AZJsndkSoGwRpXcZhleCWhd8SnRuoYo4d0yirjJp" crossorigin="anonymous"></script>
 </head>
 <body>
 
 <nav class="navbar" id="navbar">
   <div class="navbar-brand" onclick="showDashboard()" style="cursor:pointer">SBJ DNX</div>
   <div class="navbar-menu" id="navbar-menu"></div>
+  <button id="github-login-btn" style="display:flex;align-items:center;background:rgba(255,255,255,0.12);border:1px solid rgba(255,255,255,0.25);color:white;padding:7px 12px;border-radius:20px;cursor:pointer;margin-left:8px;white-space:nowrap;font-size:12px;">GitHub 로그인</button>
   <button id="google-login-btn" style="display:flex;align-items:center;gap:6px;background:rgba(255,255,255,0.12);border:1px solid rgba(255,255,255,0.25);color:white;padding:7px 14px;border-radius:20px;cursor:pointer;margin-left:12px;white-space:nowrap;font-size:13px;transition:background .2s;" onmouseover="this.style.background='rgba(255,255,255,0.22)'" onmouseout="this.style.background='rgba(255,255,255,0.12)'">
     <span style="font-size:13px;">🔑 Google 로그인</span>
   </button>
@@ -319,7 +320,12 @@ body { font-family:'Segoe UI',Tahoma,Geneva,Verdana,sans-serif; display:flex; fl
 /* XSS 방지 - 최상단 정의 (renderMenu 등에서 사용) */
 function escHtml(str) {
   if (!str) return '';
-  return String(str).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+  return String(str)
+    .replace(/&/g,'&amp;')
+    .replace(/</g,'&lt;')
+    .replace(/>/g,'&gt;')
+    .replace(/"/g,'&quot;')
+    .replace(/'/g,'&#39;');
 }
 
 /* ════════════════════════════════════════════════════════
@@ -333,12 +339,14 @@ const GOOGLE_CONFIG = {
   /* ▼▼▼ 관리자 설정 영역 (1회만 수정) ▼▼▼ */
   CLIENT_ID: localStorage.getItem('g_client_id') || '',
   /* ▲▲▲ 관리자 설정 영역 끝 ▲▲▲ */
-  SCOPE: 'https://www.googleapis.com/auth/drive',
+  SCOPE: 'https://www.googleapis.com/auth/drive.readonly',
+  WRITE_SCOPE: 'https://www.googleapis.com/auth/drive',
 };
 
 /* 현재 로그인 상태 */
 let _driveToken    = null;
 let _driveTokenExp = 0;
+let _driveScopes   = new Set();
 let _driveUserInfo = null;  // { name, email, picture }
 
 function getClientId()        { return GOOGLE_CONFIG.CLIENT_ID || localStorage.getItem('g_client_id') || null; }
@@ -357,7 +365,7 @@ function clearGoogleSettings() {
   localStorage.removeItem('g_client_id');
   localStorage.removeItem('g_folder_id');
   GOOGLE_CONFIG.CLIENT_ID = '';
-  _driveToken = null; _driveTokenExp = 0; _driveUserInfo = null;
+  _driveToken = null; _driveTokenExp = 0; _driveScopes.clear(); _driveUserInfo = null;
   driveInit = false;
   updateNavbarLoginBtn();
 }
@@ -373,32 +381,24 @@ function loadGIS() {
   });
 }
 
-/* ── gapi 로드 ── */
-function loadGapi() {
-  return new Promise((res) => {
-    if (window.gapi) { res(); return; }
-    const s = document.createElement('script');
-    s.src = 'https://apis.google.com/js/api.js';
-    s.onload = res; s.onerror = res;
-    document.head.appendChild(s);
-  });
-}
-
 /* ── Google 로그인 (팝업) → access_token 획득 ── */
-function getDriveToken() {
+function getDriveToken(requiredScope = GOOGLE_CONFIG.SCOPE) {
   return new Promise(async (res, rej) => {
-    if (_driveToken && Date.now() < _driveTokenExp) { res(_driveToken); return; }
+    const hasRequiredScope = _driveScopes.has(requiredScope)
+      || (requiredScope === GOOGLE_CONFIG.SCOPE && _driveScopes.has(GOOGLE_CONFIG.WRITE_SCOPE));
+    if (_driveToken && Date.now() < _driveTokenExp && hasRequiredScope) { res(_driveToken); return; }
     await loadGIS();
     if (!window.google?.accounts?.oauth2) { rej(new Error('Google GIS 로드 실패')); return; }
     const cid = getClientId();
     if (!cid) { showGoogleSettingsDialog(null); rej(new Error('Client ID 미설정')); return; }
     const client = google.accounts.oauth2.initTokenClient({
       client_id: cid,
-      scope: GOOGLE_CONFIG.SCOPE,
+      scope: requiredScope,
       callback: async (resp) => {
         if (resp.error) { rej(new Error('Google 로그인 실패: ' + resp.error)); return; }
         _driveToken    = resp.access_token;
         _driveTokenExp = Date.now() + (resp.expires_in - 60) * 1000;
+        _driveScopes = new Set((resp.scope || requiredScope).split(/\s+/).filter(Boolean));
         /* 사용자 정보 가져오기 */
         try {
           const ui = await fetch('https://www.googleapis.com/oauth2/v3/userinfo', {
@@ -410,7 +410,7 @@ function getDriveToken() {
         res(_driveToken);
       },
     });
-    client.requestAccessToken({ prompt: '' });
+    client.requestAccessToken({ prompt: requiredScope === GOOGLE_CONFIG.WRITE_SCOPE ? 'consent' : '' });
   });
 }
 
@@ -419,24 +419,82 @@ function googleSignOut() {
   if (_driveToken && window.google?.accounts?.oauth2) {
     google.accounts.oauth2.revoke(_driveToken);
   }
-  _driveToken = null; _driveTokenExp = 0; _driveUserInfo = null;
+  _driveToken = null; _driveTokenExp = 0; _driveScopes.clear(); _driveUserInfo = null;
   driveInit = false;
   updateNavbarLoginBtn();
   showToast('👋 로그아웃되었습니다.');
 }
 
 /* ── 네브바 로그인 버튼 업데이트 ── */
+async function updateGithubAuthButton() {
+  const btn = document.getElementById('github-login-btn');
+  if (!btn) return;
+  btn.textContent = 'GitHub 로그인';
+  btn.title = 'GitHub 계정으로 로그인';
+  btn.onclick = () => window.location.assign('/auth/github');
+
+  try {
+    const response = await fetch('/api/auth/me', { cache: 'no-store' });
+    if (response.status === 401) return;
+    if (!response.ok) throw new Error(`인증 상태 조회 실패 (${response.status})`);
+    const { login } = await response.json();
+    btn.textContent = `GitHub: ${login}`;
+    btn.title = 'GitHub 로그아웃';
+    btn.onclick = async () => {
+      if (!confirm('GitHub에서 로그아웃하시겠습니까?')) return;
+      const logoutResponse = await fetch('/auth/logout', { method: 'POST' });
+      if (!logoutResponse.ok) {
+        showToast('❌ GitHub 로그아웃 실패', true);
+        return;
+      }
+      await updateGithubAuthButton();
+    };
+  } catch (error) {
+    btn.title = `GitHub 인증 서버 연결 실패: ${error.message}`;
+  }
+}
+
+function createGoogleProfileImage(pictureUrl, size) {
+  if (!pictureUrl) return null;
+  try {
+    const url = new URL(pictureUrl);
+    if (url.protocol !== 'https:' ||
+        (url.hostname !== 'googleusercontent.com' && !url.hostname.endsWith('.googleusercontent.com'))) {
+      return null;
+    }
+
+    const image = document.createElement('img');
+    image.src = url.href;
+    image.alt = '';
+    image.referrerPolicy = 'no-referrer';
+    image.style.cssText = `width:${size}px;height:${size}px;border-radius:50%;`;
+    image.addEventListener('error', () => image.remove(), { once: true });
+    return image;
+  } catch {
+    return null;
+  }
+}
+
 function updateNavbarLoginBtn() {
   const btn = document.getElementById('google-login-btn');
   if (!btn) return;
+  btn.replaceChildren();
   if (_driveUserInfo) {
-    btn.innerHTML = `<img src="${_driveUserInfo.picture||''}" style="width:22px;height:22px;border-radius:50%;vertical-align:middle;margin-right:6px;" onerror="this.style.display='none'"><span style="font-size:13px;">${_driveUserInfo.name||_driveUserInfo.email||'로그인됨'}</span>`;
+    const image = createGoogleProfileImage(_driveUserInfo.picture, 22);
+    if (image) { image.style.marginRight = '6px'; image.style.verticalAlign = 'middle'; btn.appendChild(image); }
+    const label = document.createElement('span');
+    label.style.fontSize = '13px';
+    label.textContent = _driveUserInfo.name || _driveUserInfo.email || '로그인됨';
+    btn.appendChild(label);
     btn.title = _driveUserInfo.email || '';
     btn.onclick = () => {
       if (confirm('Google 계정에서 로그아웃하시겠습니까?')) googleSignOut();
     };
   } else {
-    btn.innerHTML = '<span style="font-size:13px;">🔑 Google 로그인</span>';
+    const label = document.createElement('span');
+    label.style.fontSize = '13px';
+    label.textContent = '🔑 Google 로그인';
+    btn.appendChild(label);
     btn.title = 'Google 계정으로 Drive에 접속';
     btn.onclick = async () => {
       try { await getDriveToken(); showToast('✅ Google Drive 연결됨'); }
@@ -451,45 +509,35 @@ const GITHUB_REPO   = 'Obsidian';
 const GITHUB_BRANCH = 'main';
 const GITHUB_API    = 'https://api.github.com';
 
-/* ── private_vault 설정 ── */
-const PRIVATE_VAULT = {
-  OWNER:  'snghee',
-  REPO:   'private_vault',
-  BRANCH: 'main',
-  FOLDER: 'my_token',   // 접근 허용 폴더
-};
+localStorage.removeItem('gh_write_token');
+sessionStorage.removeItem('gh_write_token');
 
-/** private_vault의 my_token 폴더 파일 목록 (토큰 필요) */
+async function githubProxyRequest(url, options = {}) {
+  const response = await fetch(url, {
+    ...options,
+    cache: 'no-store',
+    credentials: 'same-origin',
+  });
+  if (!response.ok) {
+    const error = await response.json().catch(() => ({}));
+    if (response.status === 401) {
+      throw new Error('GitHub 로그인 버튼으로 인증한 뒤 다시 시도해 주세요.');
+    }
+    throw new Error(error.error || `GitHub 요청 실패 (${response.status})`);
+  }
+  return response;
+}
+
+/** private_vault의 my_token 폴더 파일 목록 */
 async function pvGetTree() {
-  const token = localStorage.getItem('gh_write_token');
-  if (!token) throw new Error('GitHub 토큰이 없습니다. 파일 메뉴에서 먼저 토큰을 입력하세요.');
-  const r = await fetch(
-    `${GITHUB_API}/repos/${PRIVATE_VAULT.OWNER}/${PRIVATE_VAULT.REPO}/git/trees/${PRIVATE_VAULT.BRANCH}?recursive=1&t=${Date.now()}`,
-    { headers: { Authorization: `token ${token}` }, cache: 'no-store' }
-  );
-  if (r.status === 401 || r.status === 403) throw new Error('토큰 권한 없음 — private_vault 접근이 허용된 토큰인지 확인하세요.');
-  if (r.status === 404) throw new Error('저장소를 찾을 수 없습니다 (snghee/private_vault).');
-  if (!r.ok) throw new Error('private_vault 로드 실패: ' + r.status);
-  const data = await r.json();
-  /* my_token 폴더 안의 파일만 반환 */
-  return data.tree.filter(f =>
-    f.type === 'blob' &&
-    f.path.startsWith(PRIVATE_VAULT.FOLDER + '/')
-  );
+  const response = await githubProxyRequest('/api/github/private-vault/tree');
+  return response.json();
 }
 
 /** private_vault 파일 raw 내용 읽기 */
 async function pvGetRawFile(path) {
-  const token = localStorage.getItem('gh_write_token');
-  if (!token) throw new Error('GitHub 토큰이 없습니다.');
-  const r = await fetch(
-    `${GITHUB_API}/repos/${PRIVATE_VAULT.OWNER}/${PRIVATE_VAULT.REPO}/contents/${path.split('/').map(encodeURIComponent).join('/')}?ref=${PRIVATE_VAULT.BRANCH}&t=${Date.now()}`,
-    { headers: { Authorization: `token ${token}` }, cache: 'no-store' }
-  );
-  if (!r.ok) throw new Error('파일 읽기 실패: ' + r.status);
-  const data = await r.json();
-  /* Base64 디코딩 */
-  return decodeURIComponent(escape(atob(data.content.replace(/\n/g, ''))));
+  const response = await githubProxyRequest(`/api/github/private-vault/file?path=${encodeURIComponent(path)}`);
+  return response.text();
 }
 
 // GitHub API 헬퍼
@@ -504,7 +552,8 @@ async function ghGetTree() {
 }
 
 async function ghGetRawFile(path, bustCache=false) {
-  const url = `https://raw.githubusercontent.com/${GITHUB_OWNER}/${GITHUB_REPO}/${GITHUB_BRANCH}/${path}`
+  const encodedPath = path.split('/').map(encodeURIComponent).join('/');
+  const url = `https://raw.githubusercontent.com/${GITHUB_OWNER}/${GITHUB_REPO}/${GITHUB_BRANCH}/${encodedPath}`
     + (bustCache ? `?t=${Date.now()}` : '');
   const r = await fetch(url, bustCache ? {cache:'no-store'} : {});
   if (!r.ok) throw new Error(`파일 로드 실패: ${path}`);
@@ -515,7 +564,6 @@ const menuData = {
   "소개":              { "회사 개요":"company-overview.md", "미션 & 비전":"mission-vision.md", "팀 소개":"team-intro.md", "📊 접속 통계":"INTRO_STATS" },
   "구글드라이브": null,
   "옵시디안":    null,
-  "실행":        null,
   "파일":              { "새 문서 작성":"NEW_DOC", "삭제":"DELETE_FILE", "사용 설명서":"user-manual.md", "FAQ":"faq.md", "기술 가이드":"tech-guide.md", "📊 다운로드 통계":"STATS" }
 };
 
@@ -638,7 +686,6 @@ function renderMenu() {
             if (needReload) { capturedDd.innerHTML = ''; await populateServiceMenu(capturedDd); }
           }
           if (capturedFolder === '옵시디안'     && (capturedDd.childElementCount === 0 || _obsNeedsReload)) { _obsNeedsReload = false; await populateObsidianMenu(capturedDd); }
-          if (capturedFolder === '실행'         && capturedDd.childElementCount === 0) await populateExecMenu(capturedDd);
         }
       };
     })(id, folder, dd));
@@ -845,11 +892,6 @@ async function populateServiceMenu(dd) {
     /* ── 헤더 (로그인 계정 + 파일 수) ── */
     const driveHeader = document.createElement('div');
     driveHeader.style.cssText = 'padding:10px 14px 8px;background:rgba(52,152,219,0.1);border-bottom:1px solid rgba(52,152,219,0.2);';
-    const userLabel = _driveUserInfo
-      ? `<div style="display:flex;align-items:center;gap:6px;margin-top:4px;">
-           ${_driveUserInfo.picture ? `<img src="${_driveUserInfo.picture}" style="width:18px;height:18px;border-radius:50%;">` : ''}
-           <span style="font-size:11px;color:rgba(255,255,255,0.5);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${_driveUserInfo.email||''}</span>
-         </div>` : '';
     driveHeader.innerHTML = `
       <div style="display:flex;align-items:center;justify-content:space-between;">
         <div style="display:flex;align-items:center;gap:7px;">
@@ -858,7 +900,18 @@ async function populateServiceMenu(dd) {
         </div>
         <span style="font-size:11px;background:rgba(52,152,219,0.25);color:#90caf9;padding:2px 8px;border-radius:10px;">${files.length}개 항목</span>
       </div>
-      ${userLabel}`;
+      `;
+    if (_driveUserInfo) {
+      const userRow = document.createElement('div');
+      userRow.style.cssText = 'display:flex;align-items:center;gap:6px;margin-top:4px;';
+      const image = createGoogleProfileImage(_driveUserInfo.picture, 18);
+      if (image) userRow.appendChild(image);
+      const email = document.createElement('span');
+      email.style.cssText = 'font-size:11px;color:rgba(255,255,255,0.5);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;';
+      email.textContent = _driveUserInfo.email || '';
+      userRow.appendChild(email);
+      driveHeader.appendChild(userRow);
+    }
     dd.appendChild(driveHeader);
 
     if (!files.length) {
@@ -942,6 +995,7 @@ async function populateServiceMenu(dd) {
           e.stopPropagation();
           closeAll();
           const displayPath = f.name || '파일';
+          const fileId = encodeURIComponent(f.id);
           contentEl.innerHTML = `<div class="file-inner"><div class="breadcrumb">구글드라이브 > ${escHtml(displayPath)}</div><div class="loading"><div class="loading-spinner"></div></div></div>`;
           try {
             const tok = await getDriveToken();
@@ -959,8 +1013,8 @@ async function populateServiceMenu(dd) {
             };
 
             if (googleEmbedMap[mime]) {
-              const embedUrl = googleEmbedMap[mime].replace('{id}', f.id);
-              const openUrl  = `https://drive.google.com/file/d/${f.id}/view`;
+              const embedUrl = googleEmbedMap[mime].replace('{id}', fileId);
+              const openUrl  = `https://drive.google.com/file/d/${fileId}/view`;
               recordDownload(f.name, f.id);
               const typeLabel = {
                 'application/vnd.google-apps.document':     '📝 Google 문서',
@@ -991,7 +1045,7 @@ async function populateServiceMenu(dd) {
 
             /* PDF → iframe 뷰어 */
             if (fname.endsWith('.pdf')) {
-              const pdfUrl = `https://drive.google.com/file/d/${f.id}/preview`;
+              const pdfUrl = `https://drive.google.com/file/d/${fileId}/preview`;
               recordDownload(f.name, f.id);
               contentEl.className = 'content markdown-body';
               contentEl.innerHTML = `<div style="display:flex;flex-direction:column;height:100%;min-height:0;">
@@ -1015,7 +1069,7 @@ async function populateServiceMenu(dd) {
 
             /* 이미지 → img 태그 */
             if (fname.match(/\.(jpg|jpeg|png|gif|webp|svg)$/)) {
-              const imgUrl = `https://drive.google.com/thumbnail?id=${f.id}&sz=w1200`;
+              const imgUrl = `https://drive.google.com/thumbnail?id=${fileId}&sz=w1200`;
               recordDownload(f.name, f.id);
               contentEl.className = 'content markdown-body';
               contentEl.innerHTML = `<div class="file-inner">
@@ -1028,7 +1082,7 @@ async function populateServiceMenu(dd) {
 
             /* 그 외 텍스트 파일 → fetch로 읽기 */
             const r = await fetch(
-              `https://www.googleapis.com/drive/v3/files/${f.id}?alt=media`,
+              `https://www.googleapis.com/drive/v3/files/${fileId}?alt=media`,
               { headers: { Authorization: 'Bearer ' + tok } }
             );
             if (!r.ok) throw new Error('파일 읽기 실패: ' + r.status);
@@ -1309,180 +1363,24 @@ async function populateObsidianMenu(dd) {
       errEl.style.cssText = 'padding:6px 16px;font-size:11px;color:#f87171;';
       errEl.textContent = '❌ ' + pvErr.message;
       dd.appendChild(errEl);
-      /* 토큰 없을 때 → 토큰 입력 안내 */
-      if (pvErr.message.includes('토큰')) {
-        const tokenBtn = makeDdItem('🔑 GitHub 토큰 입력', () => {
+      if (pvErr.message.includes('GitHub 로그인')) {
+        const loginBtn = makeDdItem('🔐 GitHub 로그인', () => {
           closeAll();
-          const t = prompt('GitHub Personal Access Token (private_vault 읽기 권한 필요):');
-          if (t) {
-            localStorage.setItem('gh_write_token', t.trim());
-            showToast('✅ 토큰 저장됨. 메뉴를 다시 열어주세요.');
-          }
+          window.location.assign('/auth/github');
         });
-        tokenBtn.style.cssText += ';color:#64b5f6;font-size:12px;';
-        dd.appendChild(tokenBtn);
+        loginBtn.style.cssText += ';color:#64b5f6;font-size:12px;';
+        dd.appendChild(loginBtn);
       }
     }
 
   } catch(e) { dd.innerHTML=`<div class="dd-item" style="color:#e74c3c">⚠️ GitHub 로드 실패: ${escHtml(e.message)}</div>`; }
 }
 
-async function populateExecMenu(dd) {
-  dd.innerHTML = '<div class="dd-item">⏳ JS 파일 불러오는 중...</div>';
-  try {
-    const r = await fetch(`${GITHUB_API}/repos/${GITHUB_OWNER}/${GITHUB_REPO}/git/trees/${GITHUB_BRANCH}?recursive=1`);
-    if (!r.ok) throw new Error('GitHub 로드 실패');
-    const data = await r.json();
-    const jsFiles = data.tree.filter(f => f.type === 'blob' && f.path.endsWith('.js') && !f.path.startsWith('.'));
-
-    dd.innerHTML = '';
-    if (!jsFiles.length) {
-      dd.innerHTML = '<div class="dd-item" style="color:#94a3b8">(JS 파일 없음)</div>';
-      return;
-    }
-
-    /* 설명 헤더 */
-    const hdr = document.createElement('div');
-    hdr.style.cssText = 'padding:6px 14px 4px;font-size:10px;color:rgba(255,255,255,0.35);letter-spacing:1px;text-transform:uppercase;border-bottom:1px solid rgba(255,255,255,0.08);';
-    hdr.textContent = '⚡ JS 스크립트 실행';
-    dd.appendChild(hdr);
-
-    /* 폴더별 그룹 */
-    const grouped = {};
-    jsFiles.forEach(f => {
-      const parts = f.path.split('/');
-      const name = parts[parts.length-1];
-      const folder = parts.length > 1 ? parts.slice(0,-1).join('/') : '루트';
-      (grouped[folder] = grouped[folder]||[]).push({ name, path: f.path });
-    });
-
-    const runJs = async (filePath, fileName) => {
-      closeAll();
-
-      /* ── 실행 전 확인 다이얼로그 ── */
-      const confirmed = await new Promise(resolve => {
-        document.getElementById('exec-confirm-popup')?.remove();
-        const popup = document.createElement('div');
-        popup.id = 'exec-confirm-popup';
-        popup.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,.65);z-index:999999;display:flex;align-items:center;justify-content:center;';
-        popup.innerHTML = `
-          <div style="background:#0f172a;border:1px solid rgba(239,68,68,0.5);border-radius:14px;padding:24px 28px;max-width:420px;width:90vw;box-shadow:0 20px 60px rgba(0,0,0,.7);">
-            <div style="display:flex;align-items:center;gap:10px;margin-bottom:14px;">
-              <span style="font-size:22px">⚠️</span>
-              <span style="color:#f87171;font-weight:700;font-size:15px">스크립트 실행 확인</span>
-            </div>
-            <div style="color:#94a3b8;font-size:13px;line-height:1.7;margin-bottom:8px;">
-              GitHub 저장소에서 다음 파일을 내려받아 <b style="color:#fbbf24">브라우저에서 직접 실행</b>합니다.
-            </div>
-            <div style="background:#1e293b;border-radius:8px;padding:10px 14px;margin-bottom:16px;font-size:13px;color:#e2e8f0;word-break:break-all;">
-              ⚡ ${escHtml(fileName)}
-            </div>
-            <div style="color:#64748b;font-size:11px;margin-bottom:20px;line-height:1.6;">
-              저장소가 신뢰할 수 있는 경우에만 실행하세요.<br>
-              악성 코드가 포함된 경우 브라우저 세션이 손상될 수 있습니다.
-            </div>
-            <div style="display:flex;gap:10px;justify-content:flex-end;">
-              <button id="exec-cancel-btn" style="padding:8px 20px;border:1px solid #334155;border-radius:8px;background:transparent;color:#94a3b8;cursor:pointer;font-size:13px;">취소</button>
-              <button id="exec-confirm-btn" style="padding:8px 20px;border:none;border-radius:8px;background:#dc2626;color:white;cursor:pointer;font-size:13px;font-weight:600;">실행</button>
-            </div>
-          </div>`;
-        document.body.appendChild(popup);
-        popup.querySelector('#exec-cancel-btn').onclick  = () => { popup.remove(); resolve(false); };
-        popup.querySelector('#exec-confirm-btn').onclick = () => { popup.remove(); resolve(true); };
-        popup.addEventListener('click', e => { if (e.target === popup) { popup.remove(); resolve(false); } });
-      });
-      if (!confirmed) return;
-
-      try {
-        showToast(`⚡ ${escHtml(fileName)} 실행 중...`);
-        const raw = await ghGetRawFile(filePath, true);
-        /* console 출력 캡처 */
-        const logs = [];
-        const origLog = console.log, origWarn = console.warn, origErr = console.error;
-        console.log  = (...a) => { logs.push('📋 '+a.join(' ')); origLog(...a); };
-        console.warn = (...a) => { logs.push('⚠️ '+a.join(' ')); origWarn(...a); };
-        console.error= (...a) => { logs.push('❌ '+a.join(' ')); origErr(...a); };
-        let result;
-        try {
-          // eslint-disable-next-line no-new-func
-          result = await (new Function('fetch','showToast','loadObsidianFileByPath',
-            '"use strict";\n'+raw))(fetch, showToast, loadObsidianFileByPath);
-        } finally {
-          console.log = origLog; console.warn = origWarn; console.error = origErr;
-        }
-        /* 결과 팝업 */
-        showExecResult(fileName, logs, result);
-      } catch(e) {
-        showToast('❌ 실행 오류: ' + e.message, true);
-      }
-    };
-
-    /* 루트 파일 */
-    if (grouped['루트']) {
-      grouped['루트'].forEach(f => {
-        const item = makeDdItem('⚡ '+f.name, () => runJs(f.path, f.name));
-        item.title = f.path;
-        dd.appendChild(item);
-      });
-    }
-    /* 하위 폴더 */
-    Object.keys(grouped).sort().filter(fol=>fol!=='루트').forEach(fol => {
-      const folDiv = makeFolderRow(fol);
-      const list = document.createElement('div');
-      list.className = 'folder-list'; list.style.display = 'none';
-      folDiv.addEventListener('click', e => {
-        e.stopPropagation();
-        const open = list.style.display !== 'none';
-        list.style.display = open ? 'none' : 'block';
-        const arrow = folDiv.querySelector('.folder-arrow');
-        if (arrow) arrow.innerHTML = open
-          ? '<svg width="10" height="10" viewBox="0 0 16 16" fill="currentColor"><path d="M6 4l5 4-5 4V4z"/></svg>'
-          : '<svg width="10" height="10" viewBox="0 0 16 16" fill="currentColor"><path d="M4 6l4 5 4-5H4z"/></svg>';
-      });
-      grouped[fol].forEach(f => {
-        const item = makeDdItem('⚡ '+f.name, () => runJs(f.path, f.name));
-        item.style.paddingLeft = '28px'; item.title = f.path;
-        list.appendChild(item);
-      });
-      dd.appendChild(folDiv); dd.appendChild(list);
-    });
-  } catch(e) {
-    dd.innerHTML = `<div class="dd-item" style="color:#e74c3c">⚠️ ${escHtml(e.message)}</div>`;
-  }
-}
-
-function showExecResult(fileName, logs, result) {
-  document.getElementById('exec-result-popup')?.remove();
-  const popup = document.createElement('div');
-  popup.id = 'exec-result-popup';
-  popup.style.cssText = 'position:fixed;top:50%;left:50%;transform:translate(-50%,-50%);background:#0f172a;border:1px solid rgba(99,102,241,0.45);border-radius:12px;padding:18px 20px;min-width:320px;max-width:520px;max-height:70vh;overflow-y:auto;z-index:99999;box-shadow:0 16px 48px rgba(0,0,0,0.7);animation:fadeUp .18s ease;';
-  const resultStr = result !== undefined ? String(result) : '';
-  const logsHtml = logs.length
-    ? '<div style="font-size:11px;color:#64748b;margin-bottom:6px">콘솔 출력</div>' +
-      '<pre style="background:#1e293b;border-radius:7px;padding:10px 12px;font-size:12px;color:#94a3b8;overflow-x:auto;margin-bottom:10px;white-space:pre-wrap">' +
-      logs.map(l=>l.replace(/</g,'&lt;')).join('\n') + '</pre>'
-    : '';
-  const resultHtml = resultStr
-    ? '<div style="font-size:11px;color:#64748b;margin-bottom:6px">반환값</div>' +
-      '<pre style="background:#1e293b;border-radius:7px;padding:10px 12px;font-size:12px;color:#6ee7b7;overflow-x:auto;white-space:pre-wrap">' +
-      resultStr.replace(/</g,'&lt;') + '</pre>'
-    : (!logs.length ? '<div style="color:#4ade80;font-size:13px">✅ 실행 완료</div>' : '');
-  popup.innerHTML =
-    '<div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:12px">' +
-    '<div style="color:#818cf8;font-weight:700;font-size:13px">⚡ ' + fileName + '</div>' +
-    '<button onclick="document.getElementById(\'exec-result-popup\')?.remove()" style="background:none;border:none;color:#64748b;cursor:pointer;font-size:17px">✕</button>' +
-    '</div>' + logsHtml + resultHtml;
-  document.body.appendChild(popup);
-  setTimeout(()=>{
-    const close=(e)=>{if(!popup.contains(e.target)){popup.remove();document.removeEventListener('click',close);}};
-    document.addEventListener('click',close);
-  },50);
-}
-
 async function downloadObsidianFile(filePath, name) {
   try {
+    const encodedPath = filePath.split('/').map(encodeURIComponent).join('/');
     const r = await fetch(
-      `https://raw.githubusercontent.com/${GITHUB_OWNER}/${GITHUB_REPO}/${GITHUB_BRANCH}/${filePath}`
+      `https://raw.githubusercontent.com/${GITHUB_OWNER}/${GITHUB_REPO}/${GITHUB_BRANCH}/${encodedPath}`
     );
     if (!r.ok) throw new Error('다운로드 실패');
     const blob = await r.blob();
@@ -1613,9 +1511,33 @@ async function saveNewDoc() {
 
 
 
+function readLocalArray(key) {
+  const stored = localStorage.getItem(key);
+  if (stored === null) return [];
+  try {
+    const value = JSON.parse(stored);
+    if (Array.isArray(value)) return value;
+  } catch (error) {
+    console.warn(`Ignoring invalid local data for ${key}.`, error);
+    return [];
+  }
+  console.warn(`Ignoring invalid local data for ${key}: expected an array.`);
+  return [];
+}
+
+function readDownloadStats() {
+  return readLocalArray('downloadStats')
+    .filter(entry => entry && typeof entry === 'object' && !Array.isArray(entry))
+    .map(entry => ({
+      ...entry,
+      count: Number.isSafeInteger(entry.count) && entry.count >= 0 ? entry.count : 0,
+    }));
+}
+
 function renderStats(folder, itemName) {
-  const dlStats = JSON.parse(localStorage.getItem('downloadStats')||'[]');
-  const visits  = JSON.parse(localStorage.getItem('visitLog')||'[]');
+  const dlStats = readDownloadStats();
+  const visits  = readLocalArray('visitLog')
+    .filter(entry => entry && typeof entry === 'object' && !Array.isArray(entry));
   dlStats.sort((a,b)=>new Date(b.lastDownload)-new Date(a.lastDownload));
 
   let dlRows = dlStats.length
@@ -1623,8 +1545,8 @@ function renderStats(folder, itemName) {
     : '<tr><td colspan="3" style="padding:20px;text-align:center;color:#94a3b8">기록 없음</td></tr>';
 
   let visitRows = visits.slice(0,20).length
-    ? visits.slice(0,20).map(v=>`<tr style="border-bottom:1px solid #f0f4f8"><td style="padding:10px 14px;font-size:12px">${escHtml(v.time||'')}</td><td style="padding:10px 14px;font-size:12px;color:#94a3b8">${escHtml(v.ip||'')}</td></tr>`).join('')
-    : '<tr><td colspan="2" style="padding:20px;text-align:center;color:#94a3b8">기록 없음</td></tr>';
+    ? visits.slice(0,20).map(v=>`<tr style="border-bottom:1px solid #f0f4f8"><td style="padding:10px 14px;font-size:12px">${escHtml(v.time||'')}</td></tr>`).join('')
+    : '<tr><td style="padding:20px;text-align:center;color:#94a3b8">기록 없음</td></tr>';
 
   contentEl.className='content markdown-body';
   contentEl.innerHTML=`<div class="file-inner">
@@ -1646,7 +1568,7 @@ function renderStats(folder, itemName) {
       <div class="stats-log-wrap" style="margin-top:12px">
         <div class="stats-log-title">👁️ 최근 접속 기록</div>
         <table style="width:100%;border-collapse:collapse">
-          <tr style="background:#f8fafc;font-size:12px;color:#64748b"><th style="padding:8px 14px;text-align:left">시간</th><th style="padding:8px 14px;text-align:left">IP</th></tr>
+          <tr style="background:#f8fafc;font-size:12px;color:#64748b"><th style="padding:8px 14px;text-align:left">시간</th></tr>
           ${visitRows}
         </table>
       </div>
@@ -1657,6 +1579,25 @@ function renderStats(folder, itemName) {
 /* ── 마크다운 → HTML ── */
 function mdToHtml(md) {
   if (!md) return '';
+  if (typeof DOMPurify === 'undefined') return `<pre>${escHtml(md)}</pre>`;
+
+  const sanitizeHtml = (html) => {
+    const clean = DOMPurify.sanitize(html, {
+      USE_PROFILES: { html: true },
+      FORBID_TAGS: ['style', 'form', 'input', 'button', 'iframe', 'object', 'embed', 'script'],
+      FORBID_ATTR: ['style', 'srcdoc'],
+    });
+    const template = document.createElement('template');
+    template.innerHTML = clean;
+    template.content.querySelectorAll('a').forEach(link => {
+      link.setAttribute('rel', 'noopener noreferrer');
+      if (link.getAttribute('target') === '_blank') {
+        link.setAttribute('rel', 'noopener noreferrer');
+      }
+    });
+    return template.innerHTML;
+  };
+
   if (typeof marked !== 'undefined') {
     // marked.js 설정
     marked.setOptions({
@@ -1669,11 +1610,11 @@ function mdToHtml(md) {
         return typeof hljs !== 'undefined' ? hljs.highlightAuto(code).value : code;
       }
     });
-    return marked.parse(md);
+    return sanitizeHtml(marked.parse(md));
   }
   // fallback: marked 로드 전
-  if (!md) return '';
-  return '<p>' + md
+  const escaped = escHtml(md);
+  return sanitizeHtml('<p>' + escaped
     .replace(/^### (.+)$/gm,'<h3>$1</h3>')
     .replace(/^## (.+)$/gm,'<h2>$1</h2>')
     .replace(/^# (.+)$/gm,'<h1>$1</h1>')
@@ -1683,12 +1624,12 @@ function mdToHtml(md) {
     .replace(/`(.+?)`/g,'<code>$1</code>')
     .replace(/^- (.+)$/gm,'<li>$1</li>')
     .replace(/\n\n/g,'</p><p>')
-    .replace(/\n/g,'<br>') + '</p>';
+    .replace(/\n/g,'<br>') + '</p>');
 }
 
 /* ── 통계 ── */
 function recordDownload(name, id) {
-  let s = JSON.parse(localStorage.getItem('downloadStats')||'[]');
+  const s = readDownloadStats();
   const now = new Date().toLocaleString('ko-KR');
   const ex = s.find(x=>x.fileId===id);
   if (ex) { ex.count++; ex.lastDownload=now; }
@@ -1697,10 +1638,10 @@ function recordDownload(name, id) {
 }
 
 async function recordVisit() {
-  let ip='알 수 없음';
-  try { const r=await fetch('https://api.ipify.org?format=json'); ip=(await r.json()).ip; } catch(e){}
-  let v = JSON.parse(localStorage.getItem('visitLog')||'[]');
-  v.unshift({ time:new Date().toLocaleString('ko-KR'), ip });
+  let v = readLocalArray('visitLog')
+    .filter(entry => entry && typeof entry === 'object' && !Array.isArray(entry));
+  v = v.map(entry => ({ time: entry.time })).filter(entry => entry.time);
+  v.unshift({ time:new Date().toLocaleString('ko-KR') });
   if (v.length>50) v=v.slice(0,50);
   localStorage.setItem('visitLog', JSON.stringify(v));
   showDashboard();
@@ -1714,13 +1655,13 @@ function resetAllStats() {
 
 
 function renderIntroStats() {
-  const visits = JSON.parse(localStorage.getItem('visitLog')||'[]');
-  const dl     = JSON.parse(localStorage.getItem('downloadStats')||'[]');
+  const visits = readLocalArray('visitLog')
+    .filter(entry => entry && typeof entry === 'object' && !Array.isArray(entry));
+  const dl     = readDownloadStats();
   const total  = dl.reduce((s,d)=>s+d.count, 0);
 
   const visitRows = visits.slice(0,10).map((v,i)=>
     `<tr><td style="color:#bbb;padding:8px 12px">${i+1}</td>
-     <td style="padding:8px 12px;font-weight:600;color:#1a3a5c">${escHtml(v.ip||'-')}</td>
      <td style="padding:8px 12px;text-align:right;color:#64748b;font-size:12px">${escHtml(v.time||'-')}</td></tr>`
   ).join('');
 
@@ -1758,7 +1699,7 @@ function renderIntroStats() {
         <div style="border:1px solid #e8edf2;border-radius:8px;overflow:hidden">
           ${visits.length
             ? '<table style="width:100%;border-collapse:collapse">'
-              + '<thead><tr style="background:#f8fafc"><th style="padding:8px 12px;text-align:left;font-size:11px;color:#94a3b8">#</th><th style="padding:8px 12px;text-align:left;font-size:11px;color:#94a3b8">IP</th><th style="padding:8px 12px;text-align:right;font-size:11px;color:#94a3b8">시간</th></tr></thead>'
+              + '<thead><tr style="background:#f8fafc"><th style="padding:8px 12px;text-align:left;font-size:11px;color:#94a3b8">#</th><th style="padding:8px 12px;text-align:right;font-size:11px;color:#94a3b8">시간</th></tr></thead>'
               + '<tbody>' + visitRows + '</tbody></table>'
             : '<div style="padding:20px;text-align:center;color:#94a3b8;font-size:13px">기록 없음</div>'}
         </div>
@@ -1798,12 +1739,14 @@ if (document.readyState === 'loading') {
     renderMenu();
     recordVisit();
     initObsidianGraph();
+    updateGithubAuthButton();
     updateNavbarLoginBtn();
   });
 } else {
   renderMenu();
   recordVisit();
   initObsidianGraph();
+  updateGithubAuthButton();
   updateNavbarLoginBtn();
 }
 
@@ -2691,14 +2634,6 @@ async function saveToGithub(name, folder) {
 async function showDeleteDialog(initialTab) {
   document.getElementById('delete-dialog-overlay')?.remove();
 
-  // ── GitHub 토큰 확인 (localStorage: 브라우저 종료 후에도 유지) ──
-  let token = localStorage.getItem('gh_write_token');
-  if (!token) {
-    token = prompt('GitHub Personal Access Token을 입력하세요.\n(브라우저에 저장되어 다음 방문 시 재입력 불필요)');
-    if (!token) return;
-    localStorage.setItem('gh_write_token', token.trim());
-  }
-
   // ── 다이얼로그 골격 ──
   const overlay = document.createElement('div');
   overlay.id = 'delete-dialog-overlay';
@@ -2974,26 +2909,17 @@ async function showDeleteDialog(initialTab) {
     if (!selectedFile) return;
     const isFolder = selectedFile.isFolder;
     const typeStr  = isFolder ? '폴더(및 하위 파일 전체)' : '파일';
-    if (!confirm(`"${selectedFile.name}" ${typeStr}을 삭제하시겠습니까?\n${selectedFile.source === 'drive' ? '구글드라이브 휴지통으로 이동됩니다.' : 'GitHub에서 영구 삭제됩니다.'}`)) return;
+    if (!confirm(`"${selectedFile.name}" ${typeStr}을 삭제하시겠습니까?\n${selectedFile.source === 'drive' ? '구글드라이브 휴지통으로 이동됩니다. Google Drive 쓰기 권한 동의가 필요할 수 있습니다.' : 'GitHub에서 영구 삭제됩니다.'}`)) return;
     delBtn.disabled = true;
     delBtn.textContent = '삭제 중...';
 
     try {
       if (selectedFile.source === 'obs') {
-        // GitHub 삭제
-        const encodedPath = selectedFile.path.split('/').map(encodeURIComponent).join('/');
-        const metaR = await fetch(
-          `${GITHUB_API}/repos/${GITHUB_OWNER}/${GITHUB_REPO}/contents/${encodedPath}?ref=${GITHUB_BRANCH}&t=${Date.now()}`,
-          { cache:'no-store' }
-        );
-        if (!metaR.ok) throw new Error('파일 정보 조회 실패');
-        const meta = await metaR.json();
-        const r = await fetch(
-          `${GITHUB_API}/repos/${GITHUB_OWNER}/${GITHUB_REPO}/contents/${encodedPath}`,
-          { method:'DELETE', headers:{'Authorization':`token ${token}`,'Content-Type':'application/json'},
-            body: JSON.stringify({ message:`Delete ${selectedFile.name}`, sha:meta.sha, branch:GITHUB_BRANCH }) }
-        );
-        if (!r.ok) { const e = await r.json(); throw new Error(e.message||'삭제 실패'); }
+        await githubProxyRequest('/api/github/obsidian/contents', {
+          method: 'DELETE',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ path: selectedFile.path, message: `Delete ${selectedFile.name}` }),
+        });
         const deletedName = selectedFile.name;
         /* 상단 드롭다운 메뉴 즉시 갱신 */
         const obsDD = document.getElementById('dd-2');
@@ -3007,7 +2933,7 @@ async function showDeleteDialog(initialTab) {
 
       } else {
         // 구글드라이브 삭제 — 휴지통으로 이동 (Drive API PATCH trashed=true)
-        const tok = await getDriveToken();
+        const tok = await getDriveToken(GOOGLE_CONFIG.WRITE_SCOPE);
         const r = await fetch(
           `https://www.googleapis.com/drive/v3/files/${selectedFile.id}`,
           {
@@ -3044,14 +2970,6 @@ async function showDeleteDialog(initialTab) {
 
 async function showSaveDialog(name, folder) {
   document.getElementById('save-dialog-overlay')?.remove();
-
-  // 토큰 확인 (localStorage: 브라우저 종료 후에도 유지)
-  let token = localStorage.getItem('gh_write_token');
-  if (!token) {
-    token = prompt('GitHub Personal Access Token을 입력하세요.\n(브라우저에 저장되어 다음 방문 시 재입력 불필요)');
-    if (!token) return;
-    localStorage.setItem('gh_write_token', token.trim());
-  }
 
   // 폴더 목록 로드
   let folders = [];
@@ -3129,10 +3047,6 @@ async function showSaveDialog(name, folder) {
 
     const isRoot    = selFolder === '루트' || !selFolder;
     const targetPath = isRoot ? filename : `${selFolder}/${filename}`;
-    const encodedPath = isRoot
-      ? encodeURIComponent(filename)
-      : `${encodeURIComponent(selFolder)}/${encodeURIComponent(filename)}`;
-
     overlay.remove();
     const btn = document.getElementById('save-btn');
     if (btn) { btn.disabled = true; btn.textContent = '⏳ 저장 중...'; }
@@ -3140,29 +3054,17 @@ async function showSaveDialog(name, folder) {
     try {
       const ta = document.getElementById('editor-textarea');
       if (ta) _currentRawContent = ta.value;
-      const encoded = btoa(unescape(encodeURIComponent(_currentRawContent)));
-
-      // SHA 조회
-      let saveSha = (targetPath === _currentFilePath) ? _currentFileSha : undefined;
-      if (!saveSha) {
-        try {
-          const chk = await fetch(`${GITHUB_API}/repos/${GITHUB_OWNER}/${GITHUB_REPO}/contents/${encodedPath}?ref=${GITHUB_BRANCH}`, {cache:'no-store'});
-          if (chk.ok) { const j = await chk.json(); saveSha = j.sha; }
-        } catch(e) {}
-      }
-
-      const bodyObj = { message: `Update ${targetPath}`, content: encoded, branch: GITHUB_BRANCH };
-      if (saveSha) bodyObj.sha = saveSha;
-
-      const r = await fetch(
-        `${GITHUB_API}/repos/${GITHUB_OWNER}/${GITHUB_REPO}/contents/${encodedPath}`,
-        { method:'PUT', headers:{'Authorization':`token ${token}`,'Content-Type':'application/json'}, body:JSON.stringify(bodyObj) }
-      );
-      if (!r.ok) { const err = await r.json(); throw new Error(err.message || '저장 실패'); }
-
-      const result = await r.json();
+      const result = await githubProxyRequest('/api/github/obsidian/contents', {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          path: targetPath,
+          content: _currentRawContent,
+          message: `Update ${targetPath}`,
+        }),
+      }).then(response => response.json());
       _currentFilePath   = targetPath;
-      _currentFileSha    = result.content.sha;
+      _currentFileSha    = result.sha;
       _currentFileName   = filename;
       _currentFileFolder = isRoot ? '루트' : selFolder;
 
