@@ -213,9 +213,41 @@ body { font-family:'Segoe UI',Tahoma,Geneva,Verdana,sans-serif; display:flex; fl
 .graph-btn { background:rgba(20,30,60,0.88); border:1px solid rgba(255,255,255,0.4); color:white; padding:6px 12px; border-radius:6px; cursor:pointer; font-size:14px; backdrop-filter:blur(4px); position:relative; z-index:100; }
 .graph-btn:hover { background:rgba(60,100,200,0.75); border-color:rgba(255,255,255,0.7); }
 .graph-overlay-label {
-  position:absolute; top:14px; left:18px; z-index:10; pointer-events:none;
-  color:rgba(255,255,255,0.25); font-size:11px; font-weight:600;
+  position:absolute; inset:0 0 auto; z-index:10; pointer-events:none;
+  padding:clamp(24px, 5vw, 64px);
+  color:#f8fafc;
+  background:linear-gradient(180deg, rgba(7,12,24,.82), rgba(7,12,24,.48) 72%, transparent);
+}
+.hero-copy { max-width:620px; }
+.hero-eyebrow {
+  display:inline-flex; align-items:center; gap:9px;
+  margin-bottom:18px; color:#a5d8ff; font-size:11px; font-weight:700;
   letter-spacing:2px; text-transform:uppercase;
+}
+.hero-eyebrow::before {
+  content:""; width:7px; height:7px; border-radius:50%;
+  background:#68e0c0; box-shadow:0 0 14px rgba(104,224,192,.8);
+}
+.hero-title {
+  max-width:580px; color:#f8fafc; font-size:clamp(32px, 5vw, 58px);
+  font-weight:700; letter-spacing:-.055em; line-height:1.12;
+  text-wrap:balance;
+}
+.hero-description {
+  max-width:470px; margin-top:16px; color:rgba(226,232,240,.72);
+  font-size:clamp(14px, 1.5vw, 16px); line-height:1.8;
+}
+.hero-hint {
+  position:absolute; left:clamp(24px, 5vw, 64px); bottom:28px; z-index:10;
+  display:flex; align-items:center; gap:10px; pointer-events:none;
+  padding:10px 15px; border:1px solid rgba(255,255,255,.13); border-radius:999px;
+  background:rgba(10,18,34,.58); color:rgba(226,232,240,.76);
+  font-size:12px; backdrop-filter:blur(14px);
+}
+.hero-hint-icon {
+  display:grid; place-items:center; width:24px; height:24px;
+  border-radius:50%; background:rgba(104,224,192,.14); color:#68e0c0;
+  font-size:13px;
 }
 
 /* ── 통계 바 ── */
@@ -250,6 +282,42 @@ body { font-family:'Segoe UI',Tahoma,Geneva,Verdana,sans-serif; display:flex; fl
 .graph-tooltip { position:fixed; background:rgba(10,16,32,0.96); color:white; padding:8px 12px; border-radius:8px; font-size:11px; pointer-events:none; display:none; z-index:99999; max-width:260px; line-height:1.6; box-shadow:0 4px 18px rgba(0,0,0,0.5); border:1px solid rgba(100,170,255,0.15); }
 
 .hero-graph { opacity:1; }
+.hero-graph {
+  background:
+    radial-gradient(ellipse at 68% 46%, rgba(35,91,139,.25), transparent 48%),
+    radial-gradient(ellipse at 22% 78%, rgba(80,48,125,.18), transparent 42%),
+    #080d18;
+}
+.hero-graph::after {
+  content:""; position:absolute; inset:0; z-index:1; pointer-events:none;
+  background:linear-gradient(90deg, rgba(7,12,24,.34), transparent 70%),
+    radial-gradient(ellipse at center, transparent 38%, rgba(5,9,18,.28));
+}
+.hero-graph svg { z-index:2; }
+.graph-controls { bottom:24px; right:24px; gap:8px; }
+.graph-btn {
+  min-width:40px; min-height:40px; padding:8px 12px;
+  border:1px solid rgba(226,232,240,.2); border-radius:12px;
+  background:rgba(13,22,39,.76); box-shadow:0 8px 24px rgba(0,0,0,.2);
+  transition:background .18s ease, transform .18s ease, border-color .18s ease;
+}
+.graph-btn:hover { transform:translateY(-2px); background:rgba(46,78,112,.88); }
+@media (max-width:768px) {
+  .navbar {
+    height:58px; padding:0 16px; background:rgba(18,34,52,.96);
+    box-shadow:0 8px 24px rgba(15,23,42,.16);
+  }
+  .navbar-brand { font-size:18px; margin-right:12px; letter-spacing:.02em; }
+  #github-login-btn { margin-left:auto !important; padding:6px 8px !important; font-size:11px !important; }
+  #google-login-btn { margin-left:6px !important; padding:7px 9px !important; }
+  .graph-overlay-label { padding:34px 22px; }
+  .hero-eyebrow { margin-bottom:13px; font-size:10px; }
+  .hero-title { max-width:360px; font-size:clamp(32px, 10vw, 46px); }
+  .hero-description { max-width:330px; margin-top:12px; font-size:13px; }
+  .hero-hint { left:20px; bottom:20px; max-width:calc(100% - 40px); font-size:11px; }
+  .graph-controls { right:16px; bottom:76px; gap:6px; }
+  .graph-btn { min-width:36px; min-height:36px; padding:6px 9px; border-radius:10px; }
+}
 
 /* ── 통계 패널 (소개 메뉴 하단) ── */
 .stats-panel { background:#f8fafc; border:1px solid #e8edf2; border-radius:8px; padding:20px; margin-top:28px; }
@@ -301,9 +369,16 @@ body { font-family:'Segoe UI',Tahoma,Geneva,Verdana,sans-serif; display:flex; fl
 <div class="content markdown-body" id="content">
   <div id="dashboard">
     <div class="hero-graph" id="graph-wrap">
-      <div class="graph-overlay-label">SBJ DNX · Obsidian Notes</div>
+      <div class="graph-overlay-label">
+        <div class="hero-copy">
+          <div class="hero-eyebrow">SBJ DNX · KNOWLEDGE SPACE</div>
+          <h1 class="hero-title">생각이 연결되는<br>나만의 지식 공간</h1>
+          <p class="hero-description">노트와 아이디어가 이어지는 모습을 둘러보세요. 그래프의 노드를 선택하면 해당 문서를 열 수 있습니다.</p>
+        </div>
+      </div>
       <svg id="obs-graph"></svg>
       <div class="graph-tooltip" id="graph-tooltip"></div>
+      <div class="hero-hint"><span class="hero-hint-icon">↗</span> 노드를 클릭해 문서를 열고, 드래그해 그래프를 탐색하세요</div>
       <div class="graph-controls visible">
         <button class="graph-btn" id="graph-style-btn" onclick="cycleGraphStyle()" title="3D지구본">🌍</button>
         <button class="graph-btn" onclick="zoomIn()" title="확대">＋</button>
@@ -645,9 +720,16 @@ function showDashboard() {
   contentEl.innerHTML = `
   <div id="dashboard">
     <div class="hero-graph" id="graph-wrap">
-      <div class="graph-overlay-label">SBJ DNX · Obsidian Notes</div>
+      <div class="graph-overlay-label">
+        <div class="hero-copy">
+          <div class="hero-eyebrow">SBJ DNX · KNOWLEDGE SPACE</div>
+          <h1 class="hero-title">생각이 연결되는<br>나만의 지식 공간</h1>
+          <p class="hero-description">노트와 아이디어가 이어지는 모습을 둘러보세요. 그래프의 노드를 선택하면 해당 문서를 열 수 있습니다.</p>
+        </div>
+      </div>
       <svg id="obs-graph"></svg>
       <div class="graph-tooltip" id="graph-tooltip"></div>
+      <div class="hero-hint"><span class="hero-hint-icon">↗</span> 노드를 클릭해 문서를 열고, 드래그해 그래프를 탐색하세요</div>
       <div class="graph-controls visible">
         <button class="graph-btn" id="graph-style-btn" onclick="cycleGraphStyle()" title="3D지구본">🌍</button>
         <button class="graph-btn" onclick="zoomIn()" title="확대">＋</button>
