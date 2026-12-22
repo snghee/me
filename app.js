@@ -2249,16 +2249,16 @@ function renderEditor(name, folder) {
 
   /* ── 헤더 1행 ── */
   const headerEl = document.createElement('div');
-  headerEl.style.cssText = 'display:flex;align-items:center;gap:4px;padding:6px 0;border-bottom:1px solid #e8edf2;flex-shrink:0;';
+  headerEl.className = 'editor-header';
 
   /* 제목 영역 */
   const titleWrap = document.createElement('div');
-  titleWrap.style.cssText = 'display:flex;flex-direction:column;min-width:0;margin-right:auto;overflow:hidden;';
+  titleWrap.className = 'editor-title-wrap';
   const bc = document.createElement('div');
-  bc.style.cssText = 'font-size:9.5px;color:#aab;line-height:1.2;';
+  bc.className = 'editor-breadcrumb';
   bc.textContent = '옵시디안' + (folder && folder!=='루트' ? ' › ' + folder : '');
   const titleDiv = document.createElement('div');
-  titleDiv.style.cssText = 'font-size:13px;font-weight:700;color:#1e293b;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;';
+  titleDiv.className = 'editor-title';
   titleDiv.textContent = name.replace(/\.md$/i, '');
   titleDiv.title = name;
   titleWrap.appendChild(bc);
@@ -2304,7 +2304,7 @@ function renderEditor(name, folder) {
     headerEl.appendChild(fmtBtn);
 
     fmtBarEl = document.createElement('div');
-    fmtBarEl.style.cssText = 'display:none;align-items:center;gap:2px;flex-wrap:wrap;padding:3px 0;border-bottom:1px solid #f0f4f8;flex-shrink:0;';
+    fmtBarEl.className = 'editor-format-bar';
 
     function wrapSel(before, after, ph) {
       const ta = document.getElementById('editor-textarea'); if (!ta) return;
@@ -2402,26 +2402,22 @@ function renderEditor(name, folder) {
   }
 
   /* ── 본문 ── */
-  const bodyH = 'calc(100vh - 92px)';
   let bodyEl;
   if (isPreview) {
     bodyEl = document.createElement('div');
     bodyEl.className = 'preview-pane markdown-body';
-    bodyEl.style.cssText = 'height:'+bodyH+';overflow-y:auto;padding:10px 0;';
+    bodyEl.classList.add('editor-preview');
     bodyEl.innerHTML = mdToHtml(_currentRawContent);
   } else if (isEdit) {
     bodyEl = document.createElement('textarea');
     bodyEl.className = 'editor-pane';
     bodyEl.id = 'editor-textarea';
-    bodyEl.style.cssText = 'height:'+bodyH+';width:100%;resize:none;';
     bodyEl.value = _currentRawContent;
   } else {
     bodyEl = document.createElement('div');
     bodyEl.className = 'split-wrap';
-    bodyEl.style.cssText = 'height:'+bodyH+';';
     const ta = document.createElement('textarea');
     ta.className = 'editor-pane'; ta.id = 'editor-textarea';
-    ta.style.cssText = 'height:100%;width:100%;resize:none;';
     ta.value = _currentRawContent;
     const prev = document.createElement('div');
     prev.className = 'preview-pane markdown-body'; prev.id = 'editor-preview';
@@ -2433,7 +2429,7 @@ function renderEditor(name, folder) {
 
   /* ── 조립 ── */
   const inner = document.createElement('div');
-  inner.style.cssText = 'position:relative;padding:5px 40px 0;display:flex;flex-direction:column;height:100%;box-sizing:border-box;overflow:hidden;';
+  inner.className = 'editor-shell';
   inner.appendChild(headerEl);
   if (fmtBarEl) inner.appendChild(fmtBarEl);
   inner.appendChild(bodyEl);
