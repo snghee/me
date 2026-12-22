@@ -1105,6 +1105,10 @@ async function populateObsidianMenu(dd) {
 
 async function downloadObsidianFile(filePath, name) {
   try {
+    if (!filePath) {
+      showToast('다운로드하려면 먼저 저장 위치를 선택해 주세요.', true);
+      return;
+    }
     const encodedPath = filePath.split('/').map(encodeURIComponent).join('/');
     const r = await fetch(
       `https://raw.githubusercontent.com/${GITHUB_OWNER}/${GITHUB_REPO}/${GITHUB_BRANCH}/${encodedPath}`
@@ -1141,24 +1145,13 @@ async function loadFile(filePath, itemName, folder) {
 }
 
 function renderNewDoc() {
-  contentEl.className = 'content markdown-body';
-  const editorH = `calc(100vh - 180px)`;
-  contentEl.innerHTML = `
-  <div class="file-inner">
-    <div class="editor-toolbar">
-      <button class="editor-mode-btn active" id="nd-btn-live" disabled>라이브 편집</button>
-      <button class="editor-save-btn"        id="nd-save-btn"    onclick="saveNewDoc()">저장</button>
-    </div>
-    <div id="nd-body">
-      <div class="obsidian-live-editor" id="nd-live-editor" style="height:${editorH}">
-        <div class="obsidian-live-backdrop" id="nd-live-backdrop"></div>
-        <textarea class="editor-pane" id="nd-textarea" placeholder="마크다운으로 작성하세요..."
-          oninput="ndSyncPreview()" onkeydown="ndSyncEnter(event)" onkeyup="ndSyncPreview()" onclick="ndSyncPreview()" onscroll="ndSyncEditorScroll()" spellcheck="false"></textarea>
-      </div>
-    </div>
-  </div>`;
-
-  setTimeout(() => { document.getElementById('nd-textarea')?.focus(); ndSyncPreview(); }, 50);
+  _editorMode = 'live';
+  _currentFilePath = null;
+  _currentFileSha = null;
+  _currentRawContent = '';
+  _currentFileName = '새문서.md';
+  _currentFileFolder = '루트';
+  renderEditor(_currentFileName, _currentFileFolder);
 }
 
 let _ndMode = 'live';
