@@ -315,6 +315,32 @@ body { font-family:'Segoe UI',Tahoma,Geneva,Verdana,sans-serif; display:flex; fl
   font-weight:750;
   color:#0f172a;
 }
+.obsidian-live-backdrop .live-h1 { font-size:26px; }
+.obsidian-live-backdrop .live-h2 { font-size:23px; }
+.obsidian-live-backdrop .live-h3 { font-size:20px; }
+.obsidian-live-backdrop .live-h4 { font-size:18px; }
+.obsidian-live-backdrop .live-h5 { font-size:16px; }
+.obsidian-live-backdrop .live-h6 { font-size:15px; color:#64748b; }
+.obsidian-live-backdrop .live-list-marker,
+.obsidian-live-backdrop .live-task {
+  color:#2563eb;
+  font-weight:700;
+}
+.obsidian-live-backdrop .live-quote {
+  display:inline-block;
+  padding-left:10px;
+  border-left:3px solid #93c5fd;
+  color:#64748b;
+}
+.obsidian-live-backdrop .live-callout {
+  display:inline-block;
+  width:calc(100% - 12px);
+  padding:2px 8px;
+  border-left:3px solid #60a5fa;
+  border-radius:4px;
+  background:#eff6ff;
+  color:#1e40af;
+}
 .obsidian-live-editor > .editor-pane {
   position:absolute;
   inset:0;

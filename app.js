@@ -1147,7 +1147,7 @@ function renderNewDoc() {
       <div class="obsidian-live-editor" id="nd-live-editor" style="height:${editorH}">
         <div class="obsidian-live-backdrop" id="nd-live-backdrop"></div>
         <textarea class="editor-pane" id="nd-textarea" placeholder="마크다운으로 작성하세요..."
-          oninput="ndSyncPreview()" onkeyup="ndSyncPreview()" onclick="ndSyncPreview()" onscroll="ndSyncEditorScroll()"></textarea>
+          oninput="ndSyncPreview()" onkeydown="ndSyncEnter(event)" onkeyup="ndSyncPreview()" onclick="ndSyncPreview()" onscroll="ndSyncEditorScroll()"></textarea>
       </div>
     </div>
   </div>`;
@@ -1162,23 +1162,56 @@ function getLiveLineIndex(ta) {
   return ta.value.slice(0, ta.selectionStart).split(/\r\n|\r|\n/).length - 1;
 }
 
+function inlineMarkdownToHtml(source) {
+  let text = escHtml(String(source));
+  text = text.replace(/`([^`]+)`/g,'<code class="live-inline-code">$1</code>');
+  text = text.replace(/\*\*([^*]+)\*\*/g,'<strong>$1</strong>');
+  text = text.replace(/__([^_]+)__/g,'<strong>$1</strong>');
+  text = text.replace(/~~([^~]+)~~/g,'<s>$1</s>');
+  text = text.replace(/(?<!\*)\*([^*]+)\*(?!\*)/g,'<em>$1</em>');
+  text = text.replace(/\[\[([^\]|]+)\|([^\]]+)\]\]/g,'<span class="wiki-link" data-wiki-target="$1">$2</span>');
+  text = text.replace(/\[\[([^\]]+)\]\]/g,'<span class="wiki-link" data-wiki-target="$1">$1</span>');
+  text = text.replace(/\[([^\]]+)\]\((https?:\/\/[^)\s]+)\)/g,'<a href="$2" target="_blank" rel="noopener noreferrer">$1</a>');
+  return text;
+}
+
 function renderLiveMarkdownLine(line, active) {
   if (active) return `<div class="live-source-line">${escHtml(line) || '&nbsp;'}</div>`;
   if (!line.trim()) return '<div class="live-source-line">&nbsp;</div>';
-  const html = mdToHtml(line);
-  const stripped = html
-    .replace(/^<p>/,'').replace(/<\/p>$/,'')
-    .replace(/^<h([1-6])[^>]*>/,'<span class="live-heading">').replace(/<\/h[1-6]>$/,'</span>')
-    .replace(/^<ul>/,'').replace(/<\/ul>$/,'')
-    .replace(/^<ol>/,'').replace(/<\/ol>$/,'')
-    .replace(/^<li>/,'').replace(/<\/li>$/,'');
-  return `<div class="live-source-line live-rendered-line">${stripped}</div>`;
+  let rendered = line;
+
+  const heading = rendered.match(/^(#{1,6})\s+(.+)$/);
+  if (heading) {
+    const level = heading[1].length;
+    rendered = `<span class="live-heading live-h${level}">${inlineMarkdownToHtml(heading[2])}</span>`;
+  } else if (/^[-*]\s+\[[ xX]\]\s+/.test(rendered)) {
+    const checked = /^[-*]\s+\[([xX])\]\s+/.test(rendered);
+    const text = rendered.replace(/^[-*]\s+\[[ xX]\]\s+/, '');
+    rendered = `<span class="live-task">${checked?'☑':'☐'}</span> ${inlineMarkdownToHtml(text)}`;
+  } else if (/^([-*]|\d+\.)\s+/.test(rendered)) {
+    const marker = rendered.match(/^([-*]|\d+\.)\s+/)?.[1] || '-';
+    const text = rendered.replace(/^([-*]|\d+\.)\s+/, '');
+    rendered = `<span class="live-list-marker">${escHtml(marker)}</span> ${inlineMarkdownToHtml(text)}`;
+  } else if (/^>\s*\[!/.test(rendered)) {
+    rendered = `<span class="live-callout">${inlineMarkdownToHtml(rendered.replace(/^>\s*\[![^]]+\]\s*/, '').replace(/^>\s*/, ''))}</span>`;
+  } else if (/^>\s*/.test(rendered)) {
+    rendered = `<span class="live-quote">${inlineMarkdownToHtml(rendered.replace(/^>\s*/, ''))}</span>`;
+  } else {
+    rendered = inlineMarkdownToHtml(rendered);
+  }
+
+  return `<div class="live-source-line live-rendered-line">${rendered}</div>`;
 }
 
 function ndSyncEditorScroll() {
   const ta = document.getElementById('nd-textarea');
   const backdrop = document.getElementById('nd-live-backdrop');
   if (ta && backdrop) backdrop.scrollTop = ta.scrollTop;
+}
+
+function ndSyncEnter(event) {
+  if (event.key !== 'Enter') return;
+  requestAnimationFrame(() => ndSyncPreview());
 }
 
 function ndSyncPreview() {
@@ -2342,6 +2375,7 @@ function renderEditor(name, folder) {
     setTimeout(() => {
       const ta = document.getElementById('editor-textarea'); if (!ta) return;
       ta.addEventListener('keydown', e => {
+        if (e.key==='Enter') requestAnimationFrame(()=>syncExistingLiveEditor());
         if ((e.ctrlKey||e.metaKey) && e.key==='b') { e.preventDefault(); wrapSel('**','**','굵은'); }
         if ((e.ctrlKey||e.metaKey) && e.key==='i') { e.preventDefault(); wrapSel('*','*','기울임'); }
         if ((e.ctrlKey||e.metaKey) && e.key==='k') { e.preventDefault(); wrapSel('[','](https://)','링크'); }
