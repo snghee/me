@@ -208,6 +208,9 @@ localStorage.removeItem('gh_write_token');
 sessionStorage.removeItem('gh_write_token');
 
 async function githubProxyRequest(url, options = {}) {
+  if (isGitHubPagesDeployment()) {
+    throw new Error('GitHub Pages에서는 서버 저장을 사용할 수 없습니다. Express/Node 호스트에서 열어 저장하세요.');
+  }
   const response = await fetch(url, {
     ...options,
     cache: 'no-store',
@@ -217,6 +220,9 @@ async function githubProxyRequest(url, options = {}) {
     const error = await response.json().catch(() => ({}));
     if (response.status === 401) {
       throw new Error('GitHub 로그인 버튼으로 인증한 뒤 다시 시도해 주세요.');
+    }
+    if (response.status === 405) {
+      throw new Error('GitHub 저장 프록시를 사용할 수 없습니다. Express 서버 또는 배포된 Node 호스트에서 저장해야 합니다.');
     }
     throw new Error(error.error || `GitHub 요청 실패 (${response.status})`);
   }
@@ -3022,6 +3028,27 @@ async function showSaveDialog(name, folder) {
     try {
       const ta = document.getElementById('editor-textarea');
       if (ta) _currentRawContent = ta.value;
+      if (isGitHubPagesDeployment()) {
+        const draftKey = `obsidian_draft:${targetPath}`;
+        localStorage.setItem(draftKey, _currentRawContent);
+        localStorage.setItem('obsidian_last_draft', JSON.stringify({
+          path: targetPath,
+          content: _currentRawContent,
+          savedAt: new Date().toISOString(),
+        }));
+        _currentFilePath = targetPath;
+        _currentFileName = filename;
+        _currentFileFolder = isRoot ? '루트' : selFolder;
+        if (btn) { btn.disabled = false; btn.innerHTML = '저장'; }
+        const saveState=document.getElementById('editor-save-state');
+        if (saveState) {
+          saveState.textContent='✓ 브라우저 초안 저장';
+          saveState.className='clean';
+        }
+        showToast('✅ GitHub Pages 초안이 브라우저에 저장되었습니다.');
+        renderEditor(_currentFileName, _currentFileFolder);
+        return;
+      }
       const result = await githubProxyRequest('/api/github/obsidian/contents', {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
