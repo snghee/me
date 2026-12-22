@@ -2007,7 +2007,16 @@ function drawGlobe(svgEl, nodes, links) {
 
   const wrap=svgEl.parentElement;
   const W=wrap.offsetWidth||900, H=wrap.offsetHeight||600;
-  const CX=W<768?W/2:W*0.64, CY=H*0.54, R=Math.min(W*(W<768?0.43:0.31),H*0.42);
+  const isMobile=W<768;
+  const safeBottom=48;
+  const maxRByHeight=Math.max(120,(H-safeBottom)/2);
+  const CX=isMobile?W/2:W*0.64;
+  const CY=isMobile?H*0.48:H*0.50;
+  const R=Math.min(
+    isMobile?W*0.43:W*0.29,
+    maxRByHeight,
+    H*(isMobile?0.38:0.36)
+  );
   const tooltip=document.getElementById('graph-tooltip');
 
   const PALETTE=['#7eb8f7','#fbbf67','#f9a8d4','#a78bfa','#67e8f9','#86efac','#fca5a5','#6ee7b7','#fdba74','#c4b5fd'];

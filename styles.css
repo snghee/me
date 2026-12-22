@@ -630,6 +630,7 @@ body { font-family:'Segoe UI',Tahoma,Geneva,Verdana,sans-serif; display:flex; fl
   background:#0d1117;
   position:relative;
   width:100%;
+  overflow:hidden;
   isolation:isolate;
 }
 .hero-graph svg { width:100%; height:100%; display:block; position:absolute; top:0; left:0; }
