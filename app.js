@@ -1217,6 +1217,24 @@ function ndSyncEditorScroll() {
 
 function ndSyncEnter(event) {
   if (event.key !== 'Enter') return;
+  if (event.isComposing) return;
+  event.preventDefault();
+  const ta = document.getElementById('nd-textarea');
+  if (!ta) return;
+  const pos = ta.selectionStart;
+  const before = ta.value.slice(0, pos);
+  const after = ta.value.slice(ta.selectionEnd);
+  const lineStart = before.lastIndexOf('\n') + 1;
+  const currentLine = before.slice(lineStart);
+  const listMatch = currentLine.match(/^(\s*)([-*+] |\d+\.\s)(.*)$/);
+  const prefix = listMatch
+    ? listMatch[1] + (listMatch[2].includes('.') ? `${parseInt(listMatch[2],10)+1}. ` : listMatch[2])
+    : '';
+  ta.value = before + '\n' + prefix + after;
+  const nextPos = pos + 1 + prefix.length;
+  ta.setSelectionRange(nextPos, nextPos);
+  ta.dispatchEvent(new Event('input', { bubbles: true }));
+  ndSyncPreview();
   requestAnimationFrame(() => {
     ndSyncPreview();
     requestAnimationFrame(ndSyncPreview);
@@ -2384,24 +2402,32 @@ function renderEditor(name, folder) {
     setTimeout(() => {
       const ta = document.getElementById('editor-textarea'); if (!ta) return;
       ta.addEventListener('keydown', e => {
-        if (e.key==='Enter') requestAnimationFrame(()=>syncExistingLiveEditor());
+        if (e.key==='Enter' && !e.isComposing) {
+          e.preventDefault();
+          const pos=ta.selectionStart;
+          const before=ta.value.slice(0,pos);
+          const after=ta.value.slice(ta.selectionEnd);
+          const lineStart=before.lastIndexOf('\n')+1;
+          const current=before.slice(lineStart);
+          const match=current.match(/^(\s*)([-*+] |\d+\.\s)(.*)$/);
+          let prefix='';
+          if(match){
+            prefix=match[1]+(match[2].includes('. ') ? `${parseInt(match[2],10)+1}. ` : match[2]);
+          }
+          ta.value=before+'\n'+prefix+after;
+          const nextPos=pos+1+prefix.length;
+          ta.setSelectionRange(nextPos,nextPos);
+          ta.dispatchEvent(new Event('input',{bubbles:true}));
+          syncExistingLiveEditor();
+          requestAnimationFrame(()=>syncExistingLiveEditor());
+          return;
+        }
         if ((e.ctrlKey||e.metaKey) && e.key==='b') { e.preventDefault(); wrapSel('**','**','굵은'); }
         if ((e.ctrlKey||e.metaKey) && e.key==='i') { e.preventDefault(); wrapSel('*','*','기울임'); }
         if ((e.ctrlKey||e.metaKey) && e.key==='k') { e.preventDefault(); wrapSel('[','](https://)','링크'); }
         if ((e.ctrlKey||e.metaKey) && e.key==='f') { e.preventDefault(); toggleEditorFindDialog(); }
         if ((e.ctrlKey||e.metaKey) && e.key==='s') { e.preventDefault(); saveToGithub(_currentFileName,_currentFileFolder); }
         if (e.key==='Tab') { e.preventDefault(); const s=ta.selectionStart; ta.setRangeText('  ',s,s,'end'); ta.dispatchEvent(new Event('input')); }
-        if (e.key==='Enter') {
-          const pos=ta.selectionStart, val=ta.value, lineStart=val.lastIndexOf('\n',pos-1)+1;
-          const current=val.slice(lineStart,pos);
-          const match=current.match(/^(\s*)([-*+] |\d+\. |\s*\- \[[ xX]\] )(.*)$/);
-          if(match){
-            e.preventDefault();
-            const prefix=match[1]+(match[2].includes('. ') ? `${parseInt(match[2],10)+1}. ` : match[2].replace(/\[xX\]/,'[ ]'));
-            ta.setRangeText(`\n${prefix}`,pos,pos,'end');
-            ta.dispatchEvent(new Event('input'));
-          }
-        }
         const pairs=new Map([['{','}'],['[',']'],['(',')'],['`','`'],['"', '"'],["'", "'"]]);
         const closingPair=pairs.get(e.key);
         if(closingPair && !e.ctrlKey && !e.metaKey){
