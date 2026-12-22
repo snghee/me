@@ -1147,7 +1147,7 @@ function renderNewDoc() {
       <div class="obsidian-live-editor" id="nd-live-editor" style="height:${editorH}">
         <div class="obsidian-live-backdrop" id="nd-live-backdrop"></div>
         <textarea class="editor-pane" id="nd-textarea" placeholder="마크다운으로 작성하세요..."
-          oninput="ndSyncPreview()" onkeydown="ndSyncEnter(event)" onkeyup="ndSyncPreview()" onclick="ndSyncPreview()" onscroll="ndSyncEditorScroll()"></textarea>
+          oninput="ndSyncPreview()" onkeydown="ndSyncEnter(event)" onkeyup="ndSyncPreview()" onclick="ndSyncPreview()" onscroll="ndSyncEditorScroll()" spellcheck="false"></textarea>
       </div>
     </div>
   </div>`;
@@ -1211,7 +1211,10 @@ function ndSyncEditorScroll() {
 
 function ndSyncEnter(event) {
   if (event.key !== 'Enter') return;
-  requestAnimationFrame(() => ndSyncPreview());
+  requestAnimationFrame(() => {
+    ndSyncPreview();
+    requestAnimationFrame(ndSyncPreview);
+  });
 }
 
 function ndSyncPreview() {
@@ -2421,7 +2424,17 @@ function renderEditor(name, folder) {
   editorTextarea.className = 'editor-pane';
   editorTextarea.id = 'editor-textarea';
   editorTextarea.value = _currentRawContent;
+  editorTextarea.spellcheck = false;
   editorTextarea.addEventListener('scroll',()=>{backdrop.scrollTop=editorTextarea.scrollTop;});
+  editorTextarea.addEventListener('keydown',e=>{
+    if(e.key==='Enter'){
+      requestAnimationFrame(()=>{
+        syncExistingLiveEditor();
+        requestAnimationFrame(syncExistingLiveEditor);
+      });
+    }
+  });
+  editorTextarea.addEventListener('input',()=>syncExistingLiveEditor());
   editorTextarea.addEventListener('keyup',()=>syncExistingLiveEditor());
   editorTextarea.addEventListener('click',()=>syncExistingLiveEditor());
   bodyEl.appendChild(backdrop);
