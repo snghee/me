@@ -1136,90 +1136,68 @@ async function loadFile(filePath, itemName, folder) {
 
 function renderNewDoc() {
   contentEl.className = 'content markdown-body';
-  const editorH = `calc(100vh - 240px)`;
+  const editorH = `calc(100vh - 180px)`;
   contentEl.innerHTML = `
   <div class="file-inner">
     <div class="editor-toolbar">
-      <button class="editor-mode-btn active" id="nd-btn-edit"    onclick="ndSetMode('edit')">편집</button>
-      <button class="editor-mode-btn"        id="nd-btn-split"   onclick="ndSetMode('split')">분할</button>
-      <button class="editor-mode-btn"        id="nd-btn-preview" onclick="ndSetMode('preview')">미리보기</button>
+      <button class="editor-mode-btn active" id="nd-btn-live" disabled>라이브 편집</button>
       <button class="editor-save-btn"        id="nd-save-btn"    onclick="saveNewDoc()">저장</button>
     </div>
     <div id="nd-body">
-      <div class="split-wrap" id="nd-split-wrap" style="display:none">
+      <div class="obsidian-live-editor" id="nd-live-editor" style="height:${editorH}">
+        <div class="obsidian-live-backdrop" id="nd-live-backdrop"></div>
         <textarea class="editor-pane" id="nd-textarea" placeholder="마크다운으로 작성하세요..."
-          style="height:${editorH};resize:none" oninput="ndSyncPreview()"></textarea>
-        <div class="preview-pane markdown-body" id="nd-preview"
-          style="height:${editorH};overflow-y:auto;padding:16px;border:1px solid #e2e8f0;border-radius:8px"></div>
+          oninput="ndSyncPreview()" onkeyup="ndSyncPreview()" onclick="ndSyncPreview()" onscroll="ndSyncEditorScroll()"></textarea>
       </div>
-      <textarea class="editor-pane" id="nd-textarea-single" placeholder="마크다운으로 작성하세요..."
-        style="height:${editorH};width:100%;resize:none;display:block" oninput="ndSyncPreview()"></textarea>
-      <div class="preview-pane markdown-body" id="nd-preview-single"
-        style="height:${editorH};overflow-y:auto;padding:8px 0;display:none"></div>
     </div>
   </div>`;
 
-  setTimeout(() => document.getElementById('nd-textarea-single')?.focus(), 50);
+  setTimeout(() => { document.getElementById('nd-textarea')?.focus(); ndSyncPreview(); }, 50);
 }
 
-let _ndMode = 'edit';
+let _ndMode = 'live';
 
-function ndSetMode(mode) {
-  _ndMode = mode;
-  // 버튼 active
-  ['edit','split','preview'].forEach(m => {
-    const b = document.getElementById('nd-btn-'+m);
-    if (b) b.classList.toggle('active', m === mode);
-  });
-  const single   = document.getElementById('nd-textarea-single');
-  const splitW   = document.getElementById('nd-split-wrap');
-  const taSplit  = document.getElementById('nd-textarea');
-  const prevS    = document.getElementById('nd-preview-single');
+function getLiveLineIndex(ta) {
+  if (!ta) return 0;
+  return ta.value.slice(0, ta.selectionStart).split(/\r\n|\r|\n/).length - 1;
+}
 
-  // 현재 내용 동기화
-  const curVal = (single && single.style.display !== 'none') ? single.value
-               : (taSplit ? taSplit.value : '');
+function renderLiveMarkdownLine(line, active) {
+  if (active) return `<div class="live-source-line">${escHtml(line) || '&nbsp;'}</div>`;
+  if (!line.trim()) return '<div class="live-source-line">&nbsp;</div>';
+  const html = mdToHtml(line);
+  const stripped = html
+    .replace(/^<p>/,'').replace(/<\/p>$/,'')
+    .replace(/^<h([1-6])[^>]*>/,'<span class="live-heading">').replace(/<\/h[1-6]>$/,'</span>')
+    .replace(/^<ul>/,'').replace(/<\/ul>$/,'')
+    .replace(/^<ol>/,'').replace(/<\/ol>$/,'')
+    .replace(/^<li>/,'').replace(/<\/li>$/,'');
+  return `<div class="live-source-line live-rendered-line">${stripped}</div>`;
+}
 
-  if (mode === 'edit') {
-    if (single)  { single.style.display='block'; single.value=curVal; }
-    if (splitW)  splitW.style.display='none';
-    if (prevS)   prevS.style.display='none';
-  } else if (mode === 'split') {
-    if (single)  single.style.display='none';
-    if (splitW)  { splitW.style.display='grid'; if(taSplit) taSplit.value=curVal; }
-    if (prevS)   prevS.style.display='none';
-    ndSyncPreview();
-  } else { // preview
-    if (single)  single.style.display='none';
-    if (splitW)  splitW.style.display='none';
-    if (prevS)   { prevS.style.display='block'; prevS.innerHTML=mdToHtml(curVal); }
-  }
+function ndSyncEditorScroll() {
+  const ta = document.getElementById('nd-textarea');
+  const backdrop = document.getElementById('nd-live-backdrop');
+  if (ta && backdrop) backdrop.scrollTop = ta.scrollTop;
 }
 
 function ndSyncPreview() {
-  const taSplit  = document.getElementById('nd-textarea');
-  const taSingle = document.getElementById('nd-textarea-single');
-  const val = (taSplit && taSplit.style.display !== 'none') ? taSplit.value : (taSingle ? taSingle.value : '');
-  const p1 = document.getElementById('nd-preview');
-  const p2 = document.getElementById('nd-preview-single');
-  if (p1) p1.innerHTML = mdToHtml(val);
-  if (p2) p2.innerHTML = mdToHtml(val);
+  const ta = document.getElementById('nd-textarea');
+  const backdrop = document.getElementById('nd-live-backdrop');
+  if (!ta || !backdrop) return;
+  const active = getLiveLineIndex(ta);
+  backdrop.innerHTML = ta.value.split(/\r\n|\r|\n/).map((line,index)=>renderLiveMarkdownLine(line,index===active)).join('');
+  backdrop.querySelectorAll('.wiki-link').forEach(link=>link.addEventListener('click',()=>openWikiTarget(link.dataset.wikiTarget||'')));
+  backdrop.scrollTop = ta.scrollTop;
 }
 
 async function saveNewDoc() {
   // _ndMode 기준으로 textarea 선택
-  let body = '';
-  if (_ndMode === 'split') {
-    body = document.getElementById('nd-textarea')?.value || '';
-  } else {
-    body = document.getElementById('nd-textarea-single')?.value || '';
-  }
+  let body = document.getElementById('nd-textarea')?.value || '';
 
   // 둘 다 비어있으면 fallback
   if (!body.trim()) {
-    body = document.getElementById('nd-textarea-single')?.value
-        || document.getElementById('nd-textarea')?.value
-        || '';
+    body = document.getElementById('nd-textarea')?.value || '';
   }
 
   if (!body.trim()) { showToast('❌ 내용을 입력하세요', true); return; }
@@ -2203,7 +2181,7 @@ function _attachNodeEvents(ng, n, nodeR, nodeColor, lc, links, linkData, linkEls
 
 
 /* ── 옵시디안 에디터 상태 ── */
-let _editorMode = 'preview'; // 'preview' | 'edit' | 'split'
+let _editorMode = 'live';
 let _currentFilePath = null;
 let _currentFileSha  = null;
 let _currentRawContent = '';
@@ -2215,7 +2193,7 @@ async function loadObsidianFileByPath(filePath, name, folder) {
   _currentFileName   = name;
   _currentFileFolder = folder;
   _currentFilePath   = filePath;
-  _editorMode        = 'preview';
+  _editorMode        = 'live';
 
   // 로딩 표시
   contentEl.className = 'content markdown-body';
@@ -2243,9 +2221,8 @@ async function ghGetFileMeta(path) {
 
 function renderEditor(name, folder) {
   document.querySelectorAll('.graph-controls').forEach(el=>el.classList.remove('visible'));
-  const isEdit    = _editorMode === 'edit';
-  const isSplit   = _editorMode === 'split';
-  const isPreview = _editorMode === 'preview';
+  const isLive   = _editorMode === 'live';
+  const isSource = _editorMode === 'source';
 
   /* ── 헤더 1행 ── */
   const headerEl = document.createElement('div');
@@ -2279,12 +2256,10 @@ function renderEditor(name, folder) {
     return d;
   }
 
-  /* 모드 버튼 */
-  headerEl.appendChild(mkB('미리보기', 'editor-mode-btn'+(isPreview?' active':''), ()=>setEditorMode('preview',name,folder)));
-  headerEl.appendChild(mkB('편집',     'editor-mode-btn'+(isEdit   ?' active':''), ()=>setEditorMode('edit',   name,folder)));
-  headerEl.appendChild(mkB('분할',     'editor-mode-btn'+(isSplit  ?' active':''), ()=>setEditorMode(isSplit?'preview':'split',name,folder)));
+  /* 단일 라이브 편집 화면 */
+  headerEl.appendChild(mkB('라이브 편집', 'editor-mode-btn active'));
   headerEl.appendChild(mkSep());
-  if (!isPreview) {
+  if (isLive || isSource) {
     headerEl.appendChild(mkB('↶', 'editor-toolbar-btn', ()=>document.execCommand('undo'), 'padding:3px 8px;'));
     headerEl.appendChild(mkB('↷', 'editor-toolbar-btn', ()=>document.execCommand('redo'), 'padding:3px 8px;'));
   }
@@ -2298,7 +2273,7 @@ function renderEditor(name, folder) {
 
   /* 서식 토글 버튼 */
   let fmtBarEl = null;
-  if (!isPreview) {
+  if (isLive || isSource) {
     headerEl.appendChild(mkSep());
     const fmtBtn = mkB('✏ 서식', 'editor-toolbar-btn', null);
     headerEl.appendChild(fmtBtn);
@@ -2403,29 +2378,20 @@ function renderEditor(name, folder) {
 
   /* ── 본문 ── */
   let bodyEl;
-  if (isPreview) {
-    bodyEl = document.createElement('div');
-    bodyEl.className = 'preview-pane markdown-body';
-    bodyEl.classList.add('editor-preview');
-    bodyEl.innerHTML = mdToHtml(_currentRawContent);
-  } else if (isEdit) {
-    bodyEl = document.createElement('textarea');
-    bodyEl.className = 'editor-pane';
-    bodyEl.id = 'editor-textarea';
-    bodyEl.value = _currentRawContent;
-  } else {
-    bodyEl = document.createElement('div');
-    bodyEl.className = 'split-wrap';
-    const ta = document.createElement('textarea');
-    ta.className = 'editor-pane'; ta.id = 'editor-textarea';
-    ta.value = _currentRawContent;
-    const prev = document.createElement('div');
-    prev.className = 'preview-pane markdown-body'; prev.id = 'editor-preview';
-    prev.style.cssText = 'height:100%;overflow-y:auto;padding:16px;border:1px solid #e2e8f0;border-radius:8px;';
-    prev.innerHTML = mdToHtml(_currentRawContent);
-    bodyEl.appendChild(ta);
-    bodyEl.appendChild(prev);
-  }
+  bodyEl = document.createElement('div');
+  bodyEl.className = 'obsidian-live-editor';
+  const backdrop = document.createElement('div');
+  backdrop.className = 'obsidian-live-backdrop';
+  backdrop.id = 'editor-live-backdrop';
+  const editorTextarea = document.createElement('textarea');
+  editorTextarea.className = 'editor-pane';
+  editorTextarea.id = 'editor-textarea';
+  editorTextarea.value = _currentRawContent;
+  editorTextarea.addEventListener('scroll',()=>{backdrop.scrollTop=editorTextarea.scrollTop;});
+  editorTextarea.addEventListener('keyup',()=>syncExistingLiveEditor());
+  editorTextarea.addEventListener('click',()=>syncExistingLiveEditor());
+  bodyEl.appendChild(backdrop);
+  bodyEl.appendChild(editorTextarea);
 
   /* ── 조립 ── */
   const inner = document.createElement('div');
@@ -2444,7 +2410,7 @@ function renderEditor(name, folder) {
   contentEl.appendChild(inner);
 
   const ta = document.getElementById('editor-textarea');
-  if (ta) { ta.addEventListener('input', onEditorInput); ta.focus(); updateEditorStatus(ta); }
+  if (ta) { ta.addEventListener('input', onEditorInput); ta.focus(); updateEditorStatus(ta); syncExistingLiveEditor(); }
   else {
     const text=_currentRawContent;
     const lineEl=document.getElementById('editor-line-count');
@@ -2454,8 +2420,6 @@ function renderEditor(name, folder) {
     if(wordEl)wordEl.textContent=`${text.trim()?text.trim().split(/\s+/).length:0} 단어`;
     if(charEl)charEl.textContent=`${text.length} 글자`;
   }
-  const preview = document.getElementById('editor-preview') || contentEl.querySelector('.preview-pane');
-  attachWikiLinkEvents(preview);
 }
 
 function setEditorMode(mode, name, folder) {
@@ -2469,10 +2433,18 @@ function onEditorInput() {
   const ta = document.getElementById('editor-textarea');
   if (!ta) return;
   _currentRawContent = ta.value;
-  const preview = document.getElementById('editor-preview');
-  if (preview) preview.innerHTML = mdToHtml(_currentRawContent);
-  attachWikiLinkEvents(preview);
+  syncExistingLiveEditor();
   updateEditorStatus(ta);
+}
+
+function syncExistingLiveEditor() {
+  const ta = document.getElementById('editor-textarea');
+  const backdrop = document.getElementById('editor-live-backdrop');
+  if (!ta || !backdrop) return;
+  const active = getLiveLineIndex(ta);
+  backdrop.innerHTML = ta.value.split(/\r\n|\r|\n/).map((line,index)=>renderLiveMarkdownLine(line,index===active)).join('');
+  backdrop.querySelectorAll('.wiki-link').forEach(link=>link.addEventListener('click',()=>openWikiTarget(link.dataset.wikiTarget||'')));
+  backdrop.scrollTop = ta.scrollTop;
 }
 
 function updateEditorStatus(ta) {

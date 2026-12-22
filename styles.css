@@ -267,6 +267,81 @@ body { font-family:'Segoe UI',Tahoma,Geneva,Verdana,sans-serif; display:flex; fl
   font-size:15.5px;
   line-height:1.78;
 }
+.obsidian-live-editor {
+  position:relative;
+  flex:1;
+  min-height:0;
+  height:auto;
+  overflow:hidden;
+  border:1px solid #e2e8f0;
+  border-radius:12px;
+  background:#fff;
+  box-shadow:0 12px 38px rgba(15,23,42,.055);
+}
+.obsidian-live-backdrop {
+  position:absolute;
+  inset:0;
+  z-index:1;
+  overflow:hidden;
+  padding:28px clamp(24px,4vw,52px);
+  color:#334155;
+  font-family:'D2Coding','Fira Code','Segoe UI',monospace;
+  font-size:15px;
+  line-height:27.75px;
+  pointer-events:none;
+  white-space:normal;
+}
+.obsidian-live-backdrop .live-source-line {
+  height:27.75px;
+  overflow:hidden;
+  white-space:pre-wrap;
+}
+.obsidian-live-backdrop .live-rendered-line {
+  color:#1e293b;
+}
+.obsidian-live-backdrop .live-rendered-line h1,
+.obsidian-live-backdrop .live-rendered-line h2,
+.obsidian-live-backdrop .live-rendered-line h3,
+.obsidian-live-backdrop .live-rendered-line h4,
+.obsidian-live-backdrop .live-rendered-line h5,
+.obsidian-live-backdrop .live-rendered-line h6 {
+  display:inline;
+  margin:0;
+  font-size:16px;
+  font-weight:750;
+  border:0;
+}
+.obsidian-live-backdrop .live-heading {
+  font-weight:750;
+  color:#0f172a;
+}
+.obsidian-live-editor > .editor-pane {
+  position:absolute;
+  inset:0;
+  z-index:2;
+  height:100% !important;
+  width:100%;
+  padding:28px clamp(24px,4vw,52px);
+  border:0;
+  background:transparent;
+  color:transparent;
+  caret-color:#2563eb;
+  text-shadow:none;
+  box-shadow:none;
+  resize:none;
+  overflow-y:auto;
+  line-height:27.75px;
+}
+.obsidian-live-editor > .editor-pane::selection {
+  background:rgba(37,99,235,.18);
+  color:transparent;
+}
+.obsidian-live-editor > .editor-pane:focus {
+  border:0;
+  background:transparent;
+  box-shadow:none;
+  outline:none;
+}
 .editor-preview.markdown-body h1,
 .editor-preview.markdown-body h2 {
   border-bottom-color:#edf2f7;
@@ -389,9 +464,10 @@ body { font-family:'Segoe UI',Tahoma,Geneva,Verdana,sans-serif; display:flex; fl
   }
   .split-wrap {
     grid-template-columns:1fr;
+    grid-template-rows:minmax(240px, 1fr) minmax(240px, 1fr);
   }
   .split-wrap .preview-pane {
-    display:none;
+    display:block;
   }
   .editor-shell > .editor-pane {
     padding:20px 18px;
