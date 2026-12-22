@@ -265,7 +265,7 @@ const menuData = {
   "소개":              { "회사 개요":"company-overview.md", "미션 & 비전":"mission-vision.md", "팀 소개":"team-intro.md", "📊 접속 통계":"INTRO_STATS" },
   "구글드라이브": null,
   "옵시디안":    null,
-  "파일":              { "새 문서 작성":"NEW_DOC", "삭제":"DELETE_FILE", "사용 설명서":"user-manual.md", "FAQ":"faq.md", "기술 가이드":"tech-guide.md", "📊 다운로드 통계":"STATS" }
+  "파일":              { "새 문서 작성":"NEW_DOC", "불러오기":"LOAD_DOC", "삭제":"DELETE_FILE", "사용 설명서":"user-manual.md", "FAQ":"faq.md", "기술 가이드":"tech-guide.md", "📊 다운로드 통계":"STATS" }
 };
 
 const contentEl = document.getElementById('content');
@@ -1132,6 +1132,7 @@ async function loadFile(filePath, itemName, folder) {
   if (filePath==='STATS')       { renderStats(folder,itemName); return; }
   if (filePath==='INTRO_STATS') { renderIntroStats(); return; }
   if (filePath==='NEW_DOC')     { renderNewDoc(); return; }
+  if (filePath==='LOAD_DOC')    { openLocalDocument(); return; }
   if (filePath==='DELETE_FILE') { showDeleteDialog(); return; }
   try {
     const r = await fetch(filePath);
@@ -1152,6 +1153,73 @@ function renderNewDoc() {
   _currentFileName = '새문서.md';
   _currentFileFolder = '루트';
   renderEditor(_currentFileName, _currentFileFolder);
+}
+
+function openLocalDocument() {
+  const input = document.createElement('input');
+  input.type = 'file';
+  input.accept = '.md,.markdown,.txt,.html,.htm,.json,.csv,.xml,.yml,.yaml,.log,.pdf,.png,.jpg,.jpeg,.gif,.webp,.svg';
+  input.style.display = 'none';
+  document.body.appendChild(input);
+
+  input.addEventListener('change', async () => {
+    const file = input.files?.[0];
+    input.remove();
+    if (!file) return;
+    if (file.size > 20 * 1024 * 1024) {
+      showToast('❌ 20MB 이하의 문서만 불러올 수 있습니다.', true);
+      return;
+    }
+
+    document.querySelectorAll('.graph-controls').forEach(el => el.classList.remove('visible'));
+    const dash = document.getElementById('dashboard');
+    if (dash) dash.style.display = 'none';
+
+    const safeName = escHtml(file.name);
+    const lowerName = file.name.toLowerCase();
+    try {
+      if (lowerName.endsWith('.pdf')) {
+        const url = URL.createObjectURL(file);
+        contentEl.className = 'content markdown-body';
+        contentEl.innerHTML = `<div style="display:flex;flex-direction:column;height:100%;min-height:0;">
+          <div style="padding:12px 24px;background:#f8fafc;border-bottom:1px solid #e8edf2;">
+            <div style="font-size:11px;color:#999;">파일 > 불러오기</div>
+            <div style="font-size:15px;font-weight:600;color:#1e293b;">📕 ${safeName}</div>
+          </div>
+          <iframe src="${url}" style="flex:1;width:100%;border:none;" title="${safeName}"></iframe>
+        </div>`;
+        return;
+      }
+
+      if (/\.(png|jpg|jpeg|gif|webp|svg)$/.test(lowerName)) {
+        const url = URL.createObjectURL(file);
+        contentEl.className = 'content markdown-body';
+        contentEl.innerHTML = `<div class="file-inner">
+          <div class="breadcrumb">파일 > 불러오기</div>
+          <h2 style="margin-bottom:16px">🖼️ ${safeName}</h2>
+          <img src="${url}" alt="${safeName}" style="max-width:100%;height:auto;border-radius:8px;box-shadow:0 4px 20px rgba(0,0,0,.1);">
+        </div>`;
+        return;
+      }
+
+      const text = await file.text();
+      contentEl.className = 'content markdown-body';
+      const body = /\.(md|markdown)$/.test(lowerName)
+        ? mdToHtml(text)
+        : `<pre style="white-space:pre-wrap;overflow-wrap:anywhere;font-size:13px;line-height:1.6;">${escHtml(text)}</pre>`;
+      contentEl.innerHTML = `<div class="file-inner">
+        <div class="breadcrumb">파일 > 불러오기</div>
+        <h2 style="margin-bottom:16px">📄 ${safeName}</h2>
+        ${body}
+      </div>`;
+      showToast(`✅ "${file.name}" 불러오기 완료`);
+    } catch (error) {
+      contentEl.innerHTML = `<div class="file-inner"><div class="breadcrumb">파일 > 불러오기</div><div class="err">❌ ${escHtml(error.message)}</div></div>`;
+    }
+  }, { once: true });
+
+  input.addEventListener('cancel', () => input.remove(), { once: true });
+  input.click();
 }
 
 let _ndMode = 'live';
