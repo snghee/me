@@ -1330,7 +1330,7 @@ function openLocalDocument() {
         row.onclick = () => { highlightRow(row); setSelected(file); };
         return row;
       };
-      const mkFolderRow = (folder, indent = 10) => {
+      const mkFolderRow = (folder, container, indent = 10) => {
         const row = document.createElement('div');
         row.style.cssText = `display:flex;align-items:center;gap:5px;padding:7px ${indent}px;font-size:13px;color:#334155;cursor:pointer;border-radius:6px;`;
         row.innerHTML = '<span>▸</span><span>📁 ' + escHtml(folder.name) + '</span>';
@@ -1345,16 +1345,22 @@ function openLocalDocument() {
             loaded = true;
             try {
               const children = await listFolder(folder.id, folder.path);
-              children.forEach(child => subList.appendChild(child.isFolder ? mkFolderRow(child, indent + 18) : mkDriveRow(child, indent + 18)));
+              children.forEach(child => {
+                if (child.isFolder) mkFolderRow(child, subList, indent + 18);
+                else subList.appendChild(mkDriveRow(child, indent + 18));
+              });
             } catch (error) {
               subList.innerHTML = `<div style="padding:8px 28px;color:#dc2626;font-size:12px;">${escHtml(error.message)}</div>`;
             }
           }
         };
-        treeWrap.appendChild(row);
-        treeWrap.appendChild(subList);
+        container.appendChild(row);
+        container.appendChild(subList);
       };
-      items.forEach(item => treeWrap.appendChild(item.isFolder ? mkFolderRow(item) : mkDriveRow(item)));
+      items.forEach(item => {
+        if (item.isFolder) mkFolderRow(item, treeWrap);
+        else treeWrap.appendChild(mkDriveRow(item));
+      });
     } catch (error) {
       treeWrap.innerHTML = `<div style="color:#dc2626;padding:16px;">❌ ${escHtml(error.message)}</div>`;
     }
