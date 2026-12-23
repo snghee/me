@@ -3229,13 +3229,14 @@ async function showDeleteDialog(initialTab) {
         }
         _obsPendingFiles.delete(selectedFile.path);
         const deletedName = selectedFile.name;
+        const deletedDraft = selectedFile.isDraft;
         /* 상단 드롭다운 메뉴 즉시 갱신 */
         const obsDD = document.getElementById('dd-2');
         if (obsDD) { obsDD.innerHTML = ''; await populateObsidianMenu(obsDD); }
         _currentFilePath = null; _currentFileSha = null; _currentRawContent = '';
         setSelected(null);
         overlay.remove();
-        showToast(selectedFile.isDraft
+        showToast(deletedDraft
           ? `🗑 "${deletedName}" 브라우저 초안 삭제 완료`
           : `🗑 "${deletedName}" 삭제 완료`);
         showDeleteDialog('obs');
