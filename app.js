@@ -272,13 +272,51 @@ function getObsidianDraftFiles() {
     if (!path.toLowerCase().endsWith('.md')) continue;
     const parts = path.split('/');
     drafts.push({
-      name: parts.at(-1).replace(/\.md$/i, ''),
+      name: parts.at(-1),
       path,
       folder: parts.length > 1 ? parts.slice(0, -1).join('/') : '루트',
       draft: true,
     });
   }
   return drafts;
+}
+
+function getObsidianFiles(tree) {
+  const files = tree
+    .filter(file => file.type === 'blob' && !file.path.startsWith('.') && /\.md$/i.test(file.path))
+    .map(file => {
+      const parts = file.path.split('/');
+      return {
+        name: parts.at(-1),
+        path: file.path,
+        folder: parts.length > 1 ? parts.slice(0, -1).join('/') : '루트',
+        sha: file.sha,
+        source: 'obs',
+        isDraft: false,
+      };
+    });
+  const paths = new Set(files.map(file => file.path));
+  for (const draft of getObsidianDraftFiles()) {
+    if (paths.has(draft.path)) continue;
+    paths.add(draft.path);
+    files.push({ ...draft, source: 'obs', isDraft: true });
+  }
+  _obsPendingFiles.forEach(path => {
+    if (paths.has(path)) {
+      _obsPendingFiles.delete(path);
+      return;
+    }
+    paths.add(path);
+    const parts = path.split('/');
+    files.push({
+      name: parts.at(-1),
+      path,
+      folder: parts.length > 1 ? parts.slice(0, -1).join('/') : '루트',
+      source: 'obs',
+      isDraft: false,
+    });
+  });
+  return files;
 }
 
 const menuData = {
@@ -512,18 +550,7 @@ function renderMenu() {
               });
             } else if (folder === '옵시디안') {
               const tree = await ghGetTree();
-              const files = tree.filter(f => !f.path.startsWith('.')).map(f => {
-                const parts = f.path.split('/');
-                return { name: parts[parts.length-1].replace(/\.md$/, ''), path: f.path, folder: parts.length>1?parts.slice(0,-1).join('/'):'루트' };
-              });
-              const remotePaths = new Set(files.map(f => f.path));
-              const drafts = getObsidianDraftFiles();
-              files.push(...drafts.filter(f => !remotePaths.has(f.path)));
-              _obsPendingFiles.forEach(path => {
-                if (remotePaths.has(path)) { _obsPendingFiles.delete(path); return; }
-                const parts = path.split('/');
-                files.push({ name: parts.at(-1).replace(/\.md$/i, ''), path, folder: parts.length > 1 ? parts.slice(0,-1).join('/') : '루트' });
-              });
+              const files = getObsidianFiles(tree);
               subList.innerHTML = '';
               // 폴더별 그룹핑
               const grouped = {};
@@ -544,11 +571,11 @@ function renderMenu() {
                   const fi = document.createElement('div');
                   fi.className = 'drawer-item';
                   fi.style.paddingLeft = '52px';
-                  fi.textContent = '📄 ' + f.name;
+                  fi.textContent = '📄 ' + f.name.replace(/\.md$/i, '');
                   fi.addEventListener('click', (e) => {
                     e.stopPropagation();
                     closeDrawer();
-                    loadObsidianFileByPath(f.path, f.name, fol);
+                    loadObsidianFileByPath(f.path, f.name.replace(/\.md$/i, ''), fol);
                   });
                   folList.appendChild(fi);
                 });
@@ -1002,21 +1029,10 @@ async function populateObsidianMenu(dd) {
   dd.innerHTML = '<div class="dd-item">⏳ GitHub에서 불러오는 중...</div>';
   try {
     const tree = await ghGetTree();
-    const files = tree
-      .filter(f => !f.path.startsWith('.'))
-      .map(f => {
-        const parts = f.path.split('/');
-        const name = parts[parts.length-1].replace(/\.md$/, '');
-        const folder = parts.length > 1 ? parts.slice(0,-1).join('/') : '루트';
-        return { name, path: f.path, folder };
-      });
-    const remotePaths = new Set(files.map(f => f.path));
-    files.push(...getObsidianDraftFiles().filter(f => !remotePaths.has(f.path)));
-    _obsPendingFiles.forEach(path => {
-      if (remotePaths.has(path)) { _obsPendingFiles.delete(path); return; }
-      const parts = path.split('/');
-      files.push({ name: parts.at(-1).replace(/\.md$/i, ''), path, folder: parts.length > 1 ? parts.slice(0,-1).join('/') : '루트' });
-    });
+    const files = getObsidianFiles(tree).map(file => ({
+      ...file,
+      name: file.name.replace(/\.md$/i, ''),
+    }));
     dd.innerHTML = '';
     if (!files.length) { dd.innerHTML='<div class="dd-item">(파일 없음)</div>'; return; }
     const grouped = {};
@@ -1277,10 +1293,7 @@ function openLocalDocument() {
     treeWrap.innerHTML = '<div style="text-align:center;padding:30px;color:#94a3b8;font-size:13px;">⏳ 옵시디안 목록 불러오는 중...</div>';
     try {
       const tree = await ghGetTree();
-      const files = tree.filter(f => !f.path.startsWith('.') && /\.md$/i.test(f.path)).map(f => {
-        const parts = f.path.split('/');
-        return { name: parts.pop(), path: f.path, folder: parts.length ? parts.join('/') : '루트', sha: f.sha, source: 'obs' };
-      });
+      const files = getObsidianFiles(tree);
       const grouped = {};
       files.forEach(file => (grouped[file.folder] = grouped[file.folder] || []).push(file));
       treeWrap.innerHTML = '';
@@ -1390,11 +1403,17 @@ function openLocalDocument() {
       let name = selectedFile.name;
       let folder = selectedFile.folder || '루트';
       if (selectedFile.source === 'obs') {
-        const meta = await ghGetFileMeta(selectedFile.path);
-        text = atob(meta.content.replace(/\n/g, ''));
-        try { text = decodeURIComponent(escape(text)); } catch (_) {}
         _currentFilePath = selectedFile.path;
-        _currentFileSha = meta.sha;
+        if (selectedFile.isDraft) {
+          text = localStorage.getItem(`obsidian_draft:${selectedFile.path}`);
+          if (text === null) throw new Error('브라우저 초안을 찾을 수 없습니다. 목록을 새로고침해 주세요.');
+          _currentFileSha = null;
+        } else {
+          const meta = await ghGetFileMeta(selectedFile.path);
+          text = atob(meta.content.replace(/\n/g, ''));
+          try { text = decodeURIComponent(escape(text)); } catch (_) {}
+          _currentFileSha = meta.sha;
+        }
       } else {
         const tok = await getDriveToken();
         const isGoogleDoc = selectedFile.mimeType && selectedFile.mimeType.startsWith('application/vnd.google-apps.');
@@ -3039,10 +3058,7 @@ async function showDeleteDialog(initialTab) {
     try { tree = await ghGetTree(); }
     catch(e) { treeWrap.innerHTML = `<div style="color:#dc2626;padding:16px;font-size:13px;">❌ 목록 로드 실패: ${escHtml(e.message)}</div>`; return; }
 
-    const files = tree.filter(f => !f.path.startsWith('.')).map(f => {
-      const parts = f.path.split('/');
-      return { name: parts[parts.length-1], path: f.path, folder: parts.length > 1 ? parts.slice(0,-1).join('/') : '루트', sha: f.sha, source: 'obs' };
-    });
+    const files = getObsidianFiles(tree);
     const grouped = {};
     files.forEach(f => { (grouped[f.folder] = grouped[f.folder]||[]).push(f); });
 
@@ -3191,17 +3207,26 @@ async function showDeleteDialog(initialTab) {
     if (!selectedFile) return;
     const isFolder = selectedFile.isFolder;
     const typeStr  = isFolder ? '폴더(및 하위 파일 전체)' : '파일';
-    if (!confirm(`"${selectedFile.name}" ${typeStr}을 삭제하시겠습니까?\n${selectedFile.source === 'drive' ? '구글드라이브 휴지통으로 이동됩니다. Google Drive 쓰기 권한 동의가 필요할 수 있습니다.' : 'GitHub에서 영구 삭제됩니다.'}`)) return;
+    const deleteTarget = selectedFile.isDraft
+      ? '이 브라우저에 저장된 초안만 삭제됩니다.'
+      : selectedFile.source === 'drive'
+        ? '구글드라이브 휴지통으로 이동됩니다. Google Drive 쓰기 권한 동의가 필요할 수 있습니다.'
+        : 'GitHub에서 영구 삭제됩니다.';
+    if (!confirm(`"${selectedFile.name}" ${typeStr}을 삭제하시겠습니까?\n${deleteTarget}`)) return;
     delBtn.disabled = true;
     delBtn.textContent = '삭제 중...';
 
     try {
       if (selectedFile.source === 'obs') {
-        await githubProxyRequest('/api/github/obsidian/contents', {
-          method: 'DELETE',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ path: selectedFile.path, message: `Delete ${selectedFile.name}` }),
-        });
+        if (selectedFile.isDraft) {
+          localStorage.removeItem(`obsidian_draft:${selectedFile.path}`);
+        } else {
+          await githubProxyRequest('/api/github/obsidian/contents', {
+            method: 'DELETE',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ path: selectedFile.path, message: `Delete ${selectedFile.name}` }),
+          });
+        }
         _obsPendingFiles.delete(selectedFile.path);
         const deletedName = selectedFile.name;
         /* 상단 드롭다운 메뉴 즉시 갱신 */
@@ -3210,7 +3235,9 @@ async function showDeleteDialog(initialTab) {
         _currentFilePath = null; _currentFileSha = null; _currentRawContent = '';
         setSelected(null);
         overlay.remove();
-        showToast(`🗑 "${deletedName}" 삭제 완료`);
+        showToast(selectedFile.isDraft
+          ? `🗑 "${deletedName}" 브라우저 초안 삭제 완료`
+          : `🗑 "${deletedName}" 삭제 완료`);
         showDeleteDialog('obs');
         return;
 

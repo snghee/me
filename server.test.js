@@ -118,8 +118,38 @@ test('collects browser Obsidian drafts for the file menu', () => {
     });
     vm.runInContext(`${match[0]}; globalThis.getDraftFiles = getObsidianDraftFiles;`, context);
     assert.deepEqual(JSON.parse(JSON.stringify([...context.getDraftFiles()])), [
-        { name: '새문서', path: '새문서.md', folder: '루트', draft: true },
-        { name: '회의', path: 'Notes/회의.md', folder: 'Notes', draft: true },
+        { name: '새문서.md', path: '새문서.md', folder: '루트', draft: true },
+        { name: '회의.md', path: 'Notes/회의.md', folder: 'Notes', draft: true },
+    ]);
+});
+
+test('merges browser drafts into Obsidian file lists without duplicating remote files', () => {
+    const appScript = fs.readFileSync(require.resolve('./app.js'), 'utf8');
+    const draftFunction = appScript.match(/function getObsidianDraftFiles\(\) \{[\s\S]*?\n\}/);
+    const filesFunction = appScript.match(/function getObsidianFiles\(tree\) \{[\s\S]*?\n\}/);
+    assert.ok(draftFunction);
+    assert.ok(filesFunction);
+    const values = new Map([
+        ['obsidian_draft:Notes/draft.md', '# draft'],
+        ['obsidian_draft:Notes/remote.md', '# old draft'],
+    ]);
+    const context = vm.createContext({
+        localStorage: {
+            length: values.size,
+            key(index) { return [...values.keys()][index] ?? null; },
+        },
+    });
+    vm.runInContext(
+        `${draftFunction[0]}; const _obsPendingFiles = new Set(); ${filesFunction[0]}; globalThis.getFiles = getObsidianFiles;`,
+        context
+    );
+    const files = JSON.parse(JSON.stringify(context.getFiles([
+        { type: 'blob', path: 'Notes/remote.md', sha: 'remote-sha' },
+        { type: 'blob', path: 'Notes/archive.txt', sha: 'text-sha' },
+    ])));
+    assert.deepEqual(files.map(({ name, path, isDraft }) => ({ name, path, isDraft })), [
+        { name: 'remote.md', path: 'Notes/remote.md', isDraft: false },
+        { name: 'draft.md', path: 'Notes/draft.md', isDraft: true },
     ]);
 });
 
