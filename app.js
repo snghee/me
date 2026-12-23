@@ -1187,6 +1187,9 @@ async function downloadObsidianFile(filePath, name) {
 
 /* ── 파일 로드 ── */
 async function loadFile(filePath, itemName, folder) {
+  if (filePath === 'LOAD_DOC') { openLocalDocument(); return; }
+  if (filePath === 'DELETE_FILE') { showDeleteDialog(); return; }
+
   document.querySelectorAll('.graph-controls').forEach(el=>el.classList.remove('visible'));
   // 대시보드 숨기고 파일 모드로 전환
   const dash = document.getElementById('dashboard');
@@ -1195,8 +1198,6 @@ async function loadFile(filePath, itemName, folder) {
   if (filePath==='STATS')       { renderStats(folder,itemName); return; }
   if (filePath==='INTRO_STATS') { renderIntroStats(); return; }
   if (filePath==='NEW_DOC')     { renderNewDoc(); return; }
-  if (filePath==='LOAD_DOC')    { openLocalDocument(); return; }
-  if (filePath==='DELETE_FILE') { showDeleteDialog(); return; }
   try {
     const r = await fetch(filePath);
     if (!r.ok) throw new Error(`파일 없음: ${escHtml(filePath)}`);

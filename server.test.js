@@ -153,6 +153,29 @@ test('merges browser drafts into Obsidian file lists without duplicating remote 
     ]);
 });
 
+test('opening load and delete dialogs leaves the current page unchanged', async () => {
+    const appScript = fs.readFileSync(require.resolve('./app.js'), 'utf8');
+    const match = appScript.match(/async function loadFile\(filePath, itemName, folder\) \{[\s\S]*?\n\}/);
+    assert.ok(match);
+    const actions = [];
+    const context = vm.createContext({
+        contentEl: { innerHTML: 'current page', className: 'content' },
+        document: {
+            querySelectorAll() { actions.push('hide-graph-controls'); return []; },
+            getElementById() { actions.push('hide-dashboard'); return null; },
+        },
+        openLocalDocument() { actions.push('load-dialog'); },
+        showDeleteDialog() { actions.push('delete-dialog'); },
+    });
+    vm.runInContext(`${match[0]}; globalThis.loadFileForTest = loadFile;`, context);
+
+    await context.loadFileForTest('LOAD_DOC', '불러오기', '파일');
+    await context.loadFileForTest('DELETE_FILE', '삭제', '파일');
+
+    assert.deepEqual(actions, ['load-dialog', 'delete-dialog']);
+    assert.equal(context.contentEl.innerHTML, 'current page');
+});
+
 test('builds graph edges from real Obsidian wikilinks', () => {
     const nodes = [
         { id: 'notes/start', path: 'Notes/Start.md' },
