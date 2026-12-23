@@ -263,6 +263,24 @@ async function ghGetRawFile(path, bustCache=false) {
   return await r.text();
 }
 
+function getObsidianDraftFiles() {
+  const drafts = [];
+  for (let i = 0; i < localStorage.length; i++) {
+    const key = localStorage.key(i);
+    if (!key || !key.startsWith('obsidian_draft:')) continue;
+    const path = key.slice('obsidian_draft:'.length);
+    if (!path.toLowerCase().endsWith('.md')) continue;
+    const parts = path.split('/');
+    drafts.push({
+      name: parts.at(-1).replace(/\.md$/i, ''),
+      path,
+      folder: parts.length > 1 ? parts.slice(0, -1).join('/') : '루트',
+      draft: true,
+    });
+  }
+  return drafts;
+}
+
 const menuData = {
   "소개":              { "회사 개요":"company-overview.md", "미션 & 비전":"mission-vision.md", "팀 소개":"team-intro.md", "📊 접속 통계":"INTRO_STATS" },
   "구글드라이브": null,
@@ -273,6 +291,7 @@ const menuData = {
 const contentEl = document.getElementById('content');
 let driveInit=false, driveLoaded=false, obsLoaded=false;
 let _obsNeedsReload = false; // 삭제/저장 후 옵시디안 메뉴 강제 재로드 플래그
+const _obsPendingFiles = new Set();
 
 /* ── Google Drive - gapi 불필요, fetch + OAuth 토큰 방식 ── */
 async function initGapi() {
@@ -476,7 +495,8 @@ function renderMenu() {
         }
         subList.style.display = 'block';
         loadBtn.querySelector('span:last-child').textContent = '▾';
-        if (!loaded) {
+        if (!loaded || _obsNeedsReload) {
+          if (_obsNeedsReload) _obsNeedsReload = false;
           loaded = true;
           subList.innerHTML = '<div class="drawer-loading">⏳ 불러오는 중...</div>';
           try {
@@ -495,6 +515,14 @@ function renderMenu() {
               const files = tree.filter(f => !f.path.startsWith('.')).map(f => {
                 const parts = f.path.split('/');
                 return { name: parts[parts.length-1].replace(/\.md$/, ''), path: f.path, folder: parts.length>1?parts.slice(0,-1).join('/'):'루트' };
+              });
+              const remotePaths = new Set(files.map(f => f.path));
+              const drafts = getObsidianDraftFiles();
+              files.push(...drafts.filter(f => !remotePaths.has(f.path)));
+              _obsPendingFiles.forEach(path => {
+                if (remotePaths.has(path)) { _obsPendingFiles.delete(path); return; }
+                const parts = path.split('/');
+                files.push({ name: parts.at(-1).replace(/\.md$/i, ''), path, folder: parts.length > 1 ? parts.slice(0,-1).join('/') : '루트' });
               });
               subList.innerHTML = '';
               // 폴더별 그룹핑
@@ -982,6 +1010,13 @@ async function populateObsidianMenu(dd) {
         const folder = parts.length > 1 ? parts.slice(0,-1).join('/') : '루트';
         return { name, path: f.path, folder };
       });
+    const remotePaths = new Set(files.map(f => f.path));
+    files.push(...getObsidianDraftFiles().filter(f => !remotePaths.has(f.path)));
+    _obsPendingFiles.forEach(path => {
+      if (remotePaths.has(path)) { _obsPendingFiles.delete(path); return; }
+      const parts = path.split('/');
+      files.push({ name: parts.at(-1).replace(/\.md$/i, ''), path, folder: parts.length > 1 ? parts.slice(0,-1).join('/') : '루트' });
+    });
     dd.innerHTML = '';
     if (!files.length) { dd.innerHTML='<div class="dd-item">(파일 없음)</div>'; return; }
     const grouped = {};
@@ -2499,6 +2534,14 @@ async function loadObsidianFileByPath(filePath, name, folder) {
   contentEl.innerHTML = `<div class="file-inner"><div class="breadcrumb">옵시디안 > ${escHtml(folder)} > ${escHtml(name)}</div><div class="loading"><div class="loading-spinner"></div></div></div>`;
 
   try {
+    const draftKey = `obsidian_draft:${filePath}`;
+    const draftContent = localStorage.getItem(draftKey);
+    if (draftContent !== null) {
+      _currentFileSha = null;
+      _currentRawContent = draftContent;
+      renderEditor(name, folder);
+      return;
+    }
     const meta = await ghGetFileMeta(filePath);
     _currentFileSha    = meta.sha;
     _currentRawContent = atob(meta.content.replace(/\n/g,''));
@@ -3159,6 +3202,7 @@ async function showDeleteDialog(initialTab) {
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ path: selectedFile.path, message: `Delete ${selectedFile.name}` }),
         });
+        _obsPendingFiles.delete(selectedFile.path);
         const deletedName = selectedFile.name;
         /* 상단 드롭다운 메뉴 즉시 갱신 */
         const obsDD = document.getElementById('dd-2');
@@ -3311,6 +3355,9 @@ async function showSaveDialog(name, folder) {
           saveState.className='clean';
         }
         showToast('✅ GitHub Pages 초안이 브라우저에 저장되었습니다.');
+        _obsNeedsReload = true;
+        const obsDDDraft = document.getElementById('dd-2');
+        if (obsDDDraft) { obsDDDraft.innerHTML = ''; await populateObsidianMenu(obsDDDraft); }
         renderEditor(_currentFileName, _currentFileFolder);
         return;
       }
@@ -3327,6 +3374,8 @@ async function showSaveDialog(name, folder) {
       _currentFileSha    = result.sha;
       _currentFileName   = filename;
       _currentFileFolder = isRoot ? '루트' : selFolder;
+      localStorage.removeItem(`obsidian_draft:${targetPath}`);
+      _obsPendingFiles.add(targetPath);
 
       if (btn) { btn.disabled = false; btn.innerHTML = '저장'; }
       showToast('✅ 저장 완료!');

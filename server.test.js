@@ -101,6 +101,28 @@ test('HTML escaping neutralizes quotes in user-controlled text', () => {
     );
 });
 
+test('collects browser Obsidian drafts for the file menu', () => {
+    const appScript = fs.readFileSync(require.resolve('./app.js'), 'utf8');
+    const match = appScript.match(/function getObsidianDraftFiles\(\) \{[\s\S]*?\n\}/);
+    assert.ok(match);
+    const values = new Map([
+        ['obsidian_draft:새문서.md', '# 새 문서'],
+        ['obsidian_draft:Notes/회의.md', '# 회의'],
+        ['other:draft.md', 'ignored'],
+    ]);
+    const context = vm.createContext({
+        localStorage: {
+            length: values.size,
+            key(index) { return [...values.keys()][index] ?? null; },
+        },
+    });
+    vm.runInContext(`${match[0]}; globalThis.getDraftFiles = getObsidianDraftFiles;`, context);
+    assert.deepEqual(JSON.parse(JSON.stringify([...context.getDraftFiles()])), [
+        { name: '새문서', path: '새문서.md', folder: '루트', draft: true },
+        { name: '회의', path: 'Notes/회의.md', folder: 'Notes', draft: true },
+    ]);
+});
+
 test('builds graph edges from real Obsidian wikilinks', () => {
     const nodes = [
         { id: 'notes/start', path: 'Notes/Start.md' },
