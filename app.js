@@ -2245,15 +2245,17 @@ function drawGlobe(svgEl, nodes, links) {
 
   const wrap=svgEl.parentElement;
   const W=wrap.offsetWidth||900, H=wrap.offsetHeight||600;
-  const isMobile=W<768;
-  const safeBottom=48;
-  const maxRByHeight=Math.max(120,(H-safeBottom)/2);
+  const isMobile=W<=768;
+  const reservedTop=isMobile?Math.min(260,H*0.4):0;
+  const safeBottom=isMobile?76:48;
+  const availableHeight=Math.max(0,H-reservedTop-safeBottom);
+  const maxRByHeight=isMobile?availableHeight*0.38:Math.max(120,(H-safeBottom)/2);
   const CX=isMobile?W/2:W*0.64;
-  const CY=isMobile?H*0.48:H*0.50;
+  const CY=isMobile?reservedTop+availableHeight/2:H*0.50;
   const R=Math.min(
-    isMobile?W*0.43:W*0.29,
+    isMobile?W*0.4:W*0.29,
     maxRByHeight,
-    H*(isMobile?0.38:0.36)
+    H*0.36
   );
   const tooltip=document.getElementById('graph-tooltip');
 
