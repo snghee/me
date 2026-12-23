@@ -1163,13 +1163,13 @@ function openLocalDocument() {
   overlay.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,.62);z-index:99999;display:flex;align-items:center;justify-content:center;';
 
   const box = document.createElement('div');
-  box.style.cssText = 'background:white;border-radius:14px;width:520px;max-width:93vw;max-height:82vh;display:flex;flex-direction:column;box-shadow:0 24px 64px rgba(0,0,0,.45);overflow:hidden;';
+  box.style.cssText = 'background:white;border-radius:14px;width:480px;max-width:93vw;max-height:82vh;display:flex;flex-direction:column;box-shadow:0 24px 64px rgba(0,0,0,.45);overflow:hidden;';
 
   const header = document.createElement('div');
-  header.style.cssText = 'padding:16px 20px 12px;border-bottom:1px solid #e2e8f0;';
+  header.style.cssText = 'padding:16px 20px 0;flex-shrink:0;';
   const title = document.createElement('div');
-  title.style.cssText = 'display:flex;align-items:center;justify-content:space-between;font-size:16px;font-weight:700;color:#1e293b;';
-  title.textContent = '📥 옵시디안 볼트에서 불러오기';
+  title.style.cssText = 'display:flex;align-items:center;justify-content:space-between;font-size:16px;font-weight:700;color:#1e293b;margin-bottom:12px;';
+  title.textContent = '📥 파일 불러오기';
   const closeBtn = document.createElement('button');
   closeBtn.textContent = '✕';
   closeBtn.style.cssText = 'background:none;border:none;font-size:18px;cursor:pointer;color:#94a3b8;padding:0 4px;';
@@ -1177,91 +1177,231 @@ function openLocalDocument() {
   title.appendChild(closeBtn);
   header.appendChild(title);
 
-  const search = document.createElement('input');
-  search.type = 'search';
-  search.placeholder = '파일 또는 폴더 검색';
-  search.style.cssText = 'width:100%;margin-top:12px;box-sizing:border-box;padding:9px 11px;border:1px solid #dbe3ec;border-radius:7px;font-size:13px;';
-  header.appendChild(search);
+  const tabBar = document.createElement('div');
+  tabBar.style.cssText = 'display:flex;border-bottom:2px solid #e2e8f0;';
+  const mkTab = (label, key) => {
+    const tab = document.createElement('button');
+    tab.dataset.tabKey = key;
+    tab.textContent = label;
+    tab.style.cssText = 'padding:8px 18px;border:none;background:none;cursor:pointer;font-size:13px;font-weight:600;color:#94a3b8;border-bottom:2px solid transparent;margin-bottom:-2px;';
+    tab.onclick = () => switchTab(key);
+    return tab;
+  };
+  const tabObs = mkTab('📂 옵시디안 (GitHub)', 'obs');
+  const tabDrive = mkTab('📁 구글드라이브', 'drive');
+  tabBar.appendChild(tabObs);
+  tabBar.appendChild(tabDrive);
+  header.appendChild(tabBar);
   box.appendChild(header);
 
-  const list = document.createElement('div');
-  list.style.cssText = 'flex:1;overflow-y:auto;padding:10px 12px;min-height:260px;';
-  list.innerHTML = '<div style="text-align:center;padding:30px;color:#94a3b8;">⏳ 볼트 파일 목록을 불러오는 중...</div>';
-  box.appendChild(list);
+  const treeWrap = document.createElement('div');
+  treeWrap.style.cssText = 'flex:1;overflow-y:auto;padding:10px 12px;min-height:200px;';
+  box.appendChild(treeWrap);
+
+  const selBar = document.createElement('div');
+  selBar.style.cssText = 'padding:8px 20px;background:#eff6ff;font-size:12px;color:#2563eb;min-height:34px;flex-shrink:0;display:none;border-top:1px solid #dbeafe;';
+  box.appendChild(selBar);
+
+  const footer = document.createElement('div');
+  footer.style.cssText = 'padding:12px 20px;border-top:1px solid #e2e8f0;display:flex;gap:10px;justify-content:flex-end;flex-shrink:0;';
+  const cancelBtn = document.createElement('button');
+  cancelBtn.textContent = '취소';
+  cancelBtn.style.cssText = 'padding:8px 18px;border:1px solid #e2e8f0;border-radius:7px;background:white;cursor:pointer;font-size:14px;';
+  cancelBtn.onclick = () => overlay.remove();
+  const loadBtn = document.createElement('button');
+  loadBtn.textContent = '불러오기';
+  loadBtn.disabled = true;
+  loadBtn.style.cssText = 'padding:8px 20px;border:1px solid #e2e8f0;border-radius:7px;background:#f1f5f9;color:#94a3b8;cursor:not-allowed;font-size:14px;font-weight:600;';
+  footer.appendChild(cancelBtn);
+  footer.appendChild(loadBtn);
+  box.appendChild(footer);
 
   overlay.appendChild(box);
   overlay.addEventListener('click', e => { if (e.target === overlay) overlay.remove(); });
   document.body.appendChild(overlay);
 
-  fetch('/api/obsidian-files', { cache: 'no-store', credentials: 'same-origin' })
-    .then(async r => {
-      const data = await r.json().catch(() => ({}));
-      if (!r.ok) throw new Error(data.error || '옵시디안 볼트를 불러올 수 없습니다.');
-      return data;
-    })
-    .then(files => {
-      const vaultFiles = (Array.isArray(files) ? files : [])
-        .filter(file => typeof file.path === 'string' && /\.md$/i.test(file.path));
+  let selectedFile = null;
+  function setSelected(file) {
+    selectedFile = file;
+    if (!file) {
+      selBar.style.display = 'none';
+      loadBtn.disabled = true;
+      loadBtn.style.cssText = 'padding:8px 20px;border:1px solid #e2e8f0;border-radius:7px;background:#f1f5f9;color:#94a3b8;cursor:not-allowed;font-size:14px;font-weight:600;';
+      return;
+    }
+    selBar.style.display = 'block';
+    selBar.textContent = `선택: ${file.path || file.name}`;
+    loadBtn.disabled = false;
+    loadBtn.style.cssText = 'padding:8px 20px;border:1px solid #2563eb;border-radius:7px;background:#2563eb;color:white;cursor:pointer;font-size:14px;font-weight:600;';
+  }
 
-      const renderList = () => {
-        const query = search.value.trim().toLowerCase();
-        const filtered = vaultFiles.filter(file =>
-          file.path.toLowerCase().includes(query) ||
-          (file.name || '').toLowerCase().includes(query)
-        );
-        list.innerHTML = '';
-        if (!filtered.length) {
-          list.innerHTML = '<div style="text-align:center;padding:30px;color:#94a3b8;">검색 결과가 없습니다.</div>';
-          return;
-        }
-        filtered
-          .sort((a, b) => a.path.localeCompare(b.path, 'ko'))
-          .forEach(file => {
-            const row = document.createElement('div');
-            row.style.cssText = 'display:flex;align-items:center;gap:8px;padding:8px 10px;border-radius:6px;cursor:pointer;color:#334155;font-size:13px;';
-            row.onmouseover = () => { row.style.background = '#eff6ff'; };
-            row.onmouseout = () => { row.style.background = ''; };
-            const name = document.createElement('span');
-            name.textContent = '📄 ' + file.path.replace(/\.md$/i, '');
-            row.appendChild(name);
-            row.onclick = async () => {
-              row.style.pointerEvents = 'none';
-              row.style.opacity = '.55';
-              try {
-                const r = await fetch(`/api/obsidian-file?path=${encodeURIComponent(file.path)}`, {
-                  cache: 'no-store',
-                  credentials: 'same-origin'
-                });
-                const data = await r.json().catch(() => ({}));
-                if (!r.ok) throw new Error(data.error || '볼트 파일을 열 수 없습니다.');
-
-                document.querySelectorAll('.graph-controls').forEach(el => el.classList.remove('visible'));
-                const dash = document.getElementById('dashboard');
-                if (dash) dash.style.display = 'none';
-                overlay.remove();
-                _editorMode = 'live';
-                _currentFilePath = null;
-                _currentFileSha = null;
-                _currentRawContent = data.content;
-                _currentFileName = file.name || file.path.split('/').pop();
-                _currentFileFolder = file.folder || (file.path.includes('/') ? file.path.split('/').slice(0, -1).join('/') : '루트');
-                renderEditor(_currentFileName, _currentFileFolder);
-                showToast(`✅ "${_currentFileName}" 불러오기 완료`);
-              } catch (error) {
-                row.style.pointerEvents = '';
-                row.style.opacity = '';
-                showToast('❌ ' + error.message, true);
-              }
-            };
-            list.appendChild(row);
-          });
-      };
-      search.addEventListener('input', renderList);
-      renderList();
-    })
-    .catch(error => {
-      list.innerHTML = `<div style="padding:24px;text-align:center;color:#dc2626;">❌ ${escHtml(error.message)}</div>`;
+  function highlightRow(row) {
+    treeWrap.querySelectorAll('[data-sel]').forEach(el => {
+      el.removeAttribute('data-sel');
+      el.style.background = '';
+      el.style.color = '';
     });
+    row.dataset.sel = '1';
+    row.style.background = '#eff6ff';
+    row.style.color = '#2563eb';
+  }
+
+  async function switchTab(key) {
+    setSelected(null);
+    [tabObs, tabDrive].forEach(tab => {
+      const active = tab.dataset.tabKey === key;
+      tab.style.color = active ? '#2563eb' : '#94a3b8';
+      tab.style.borderBottomColor = active ? '#2563eb' : 'transparent';
+    });
+    if (key === 'obs') await renderObsTree();
+    else await renderDriveTree();
+  }
+
+  async function renderObsTree() {
+    treeWrap.innerHTML = '<div style="text-align:center;padding:30px;color:#94a3b8;font-size:13px;">⏳ 옵시디안 목록 불러오는 중...</div>';
+    try {
+      const tree = await ghGetTree();
+      const files = tree.filter(f => !f.path.startsWith('.') && /\.md$/i.test(f.path)).map(f => {
+        const parts = f.path.split('/');
+        return { name: parts.pop(), path: f.path, folder: parts.length ? parts.join('/') : '루트', sha: f.sha, source: 'obs' };
+      });
+      const grouped = {};
+      files.forEach(file => (grouped[file.folder] = grouped[file.folder] || []).push(file));
+      treeWrap.innerHTML = '';
+
+      const mkFileRow = (file, indent = 10) => {
+        const row = document.createElement('div');
+        row.style.cssText = `display:flex;align-items:center;padding:6px ${indent}px;border-radius:6px;cursor:pointer;font-size:13px;color:#334155;gap:7px;`;
+        row.innerHTML = '<span style="opacity:.6;font-size:12px">📄</span><span>' + escHtml(file.name) + '</span>';
+        row.onclick = () => { highlightRow(row); setSelected(file); };
+        return row;
+      };
+
+      if (grouped['루트']) grouped['루트'].forEach(file => treeWrap.appendChild(mkFileRow(file)));
+      Object.keys(grouped).sort().filter(folder => folder !== '루트').forEach(folder => {
+        const folderRow = document.createElement('div');
+        folderRow.style.cssText = 'display:flex;align-items:center;gap:5px;padding:6px 10px;font-size:12px;color:#64748b;font-weight:700;cursor:pointer;user-select:none;border-radius:6px;';
+        folderRow.innerHTML = '<span>▸</span><span>📁 ' + escHtml(folder) + '</span>';
+        const subList = document.createElement('div');
+        subList.style.display = 'none';
+        folderRow.onclick = () => {
+          const open = subList.style.display !== 'none';
+          subList.style.display = open ? 'none' : 'block';
+          folderRow.querySelector('span').textContent = open ? '▸' : '▾';
+        };
+        grouped[folder].forEach(file => subList.appendChild(mkFileRow(file, 28)));
+        treeWrap.appendChild(folderRow);
+        treeWrap.appendChild(subList);
+      });
+    } catch (error) {
+      treeWrap.innerHTML = `<div style="color:#dc2626;padding:16px;">❌ 목록 로드 실패: ${escHtml(error.message)}</div>`;
+    }
+  }
+
+  async function renderDriveTree() {
+    treeWrap.innerHTML = '<div style="text-align:center;padding:30px;color:#94a3b8;font-size:13px;">⏳ Drive 목록 불러오는 중...</div>';
+    try {
+      const tok = await getDriveToken();
+      const listFolder = async (folderId, pathPrefix) => {
+        const url = 'https://www.googleapis.com/drive/v3/files?' +
+          `q=${encodeURIComponent("'" + folderId + "' in parents and trashed=false")}` +
+          '&pageSize=200&fields=files(id,name,mimeType)&orderBy=folder,name';
+        const r = await fetch(url, { headers: { Authorization: 'Bearer ' + tok } });
+        if (!r.ok) throw new Error('Drive 목록 오류 ' + r.status);
+        const data = await r.json();
+        return (data.files || []).filter(file => file.id && file.name).map(file => ({
+          ...file,
+          isFolder: file.mimeType === 'application/vnd.google-apps.folder',
+          path: pathPrefix ? pathPrefix + '/' + file.name : file.name,
+          source: 'drive'
+        }));
+      };
+      const items = await listFolder('root', '');
+      treeWrap.innerHTML = '';
+      if (!items.length) {
+        treeWrap.innerHTML = '<div style="text-align:center;padding:30px;color:#94a3b8;">📂 파일이 없습니다.</div>';
+        return;
+      }
+
+      const mkDriveRow = (file, indent = 10) => {
+        const row = document.createElement('div');
+        row.style.cssText = `display:flex;align-items:center;padding:7px ${indent}px;border-radius:6px;cursor:pointer;font-size:13px;color:#334155;gap:7px;`;
+        row.innerHTML = `<span style="opacity:.7;font-size:12px">${file.isFolder ? '📁' : '📄'}</span><span>${escHtml(file.name)}</span>`;
+        row.onclick = () => { highlightRow(row); setSelected(file); };
+        return row;
+      };
+      const mkFolderRow = (folder, indent = 10) => {
+        const row = document.createElement('div');
+        row.style.cssText = `display:flex;align-items:center;gap:5px;padding:7px ${indent}px;font-size:13px;color:#334155;cursor:pointer;border-radius:6px;`;
+        row.innerHTML = '<span>▸</span><span>📁 ' + escHtml(folder.name) + '</span>';
+        const subList = document.createElement('div');
+        subList.style.display = 'none';
+        let loaded = false;
+        row.onclick = async () => {
+          const open = subList.style.display !== 'none';
+          subList.style.display = open ? 'none' : 'block';
+          row.querySelector('span').textContent = open ? '▸' : '▾';
+          if (!loaded) {
+            loaded = true;
+            try {
+              const children = await listFolder(folder.id, folder.path);
+              children.forEach(child => subList.appendChild(child.isFolder ? mkFolderRow(child, indent + 18) : mkDriveRow(child, indent + 18)));
+            } catch (error) {
+              subList.innerHTML = `<div style="padding:8px 28px;color:#dc2626;font-size:12px;">${escHtml(error.message)}</div>`;
+            }
+          }
+        };
+        treeWrap.appendChild(row);
+        treeWrap.appendChild(subList);
+      };
+      items.forEach(item => treeWrap.appendChild(item.isFolder ? mkFolderRow(item) : mkDriveRow(item)));
+    } catch (error) {
+      treeWrap.innerHTML = `<div style="color:#dc2626;padding:16px;">❌ ${escHtml(error.message)}</div>`;
+    }
+  }
+
+  loadBtn.onclick = async () => {
+    if (!selectedFile) return;
+    loadBtn.disabled = true;
+    loadBtn.textContent = '불러오는 중...';
+    try {
+      let text = '';
+      let name = selectedFile.name;
+      let folder = selectedFile.folder || '루트';
+      if (selectedFile.source === 'obs') {
+        const meta = await ghGetFileMeta(selectedFile.path);
+        text = atob(meta.content.replace(/\n/g, ''));
+        try { text = decodeURIComponent(escape(text)); } catch (_) {}
+        _currentFilePath = selectedFile.path;
+        _currentFileSha = meta.sha;
+      } else {
+        const tok = await getDriveToken();
+        const isGoogleDoc = selectedFile.mimeType && selectedFile.mimeType.startsWith('application/vnd.google-apps.');
+        const url = isGoogleDoc
+          ? `https://www.googleapis.com/drive/v3/files/${encodeURIComponent(selectedFile.id)}/export?mimeType=text/plain`
+          : `https://www.googleapis.com/drive/v3/files/${encodeURIComponent(selectedFile.id)}?alt=media`;
+        const r = await fetch(url, { headers: { Authorization: 'Bearer ' + tok } });
+        if (!r.ok) throw new Error('Drive 파일 읽기 실패 ' + r.status);
+        text = await r.text();
+        if (selectedFile.path.includes('/')) folder = selectedFile.path.split('/').slice(0, -1).join('/');
+        _currentFilePath = null;
+        _currentFileSha = null;
+      }
+      overlay.remove();
+      _editorMode = 'live';
+      _currentRawContent = text;
+      _currentFileName = name;
+      _currentFileFolder = folder;
+      renderEditor(name, folder);
+      showToast(`✅ "${name}" 불러오기 완료`);
+    } catch (error) {
+      loadBtn.disabled = false;
+      loadBtn.textContent = '불러오기';
+      showToast('❌ ' + error.message, true);
+    }
+  };
+
+  switchTab('obs');
 }
 
 let _ndMode = 'live';
