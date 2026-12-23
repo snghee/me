@@ -2249,11 +2249,11 @@ function drawGlobe(svgEl, nodes, links) {
   const reservedTop=isMobile?Math.min(260,H*0.4):0;
   const safeBottom=isMobile?76:48;
   const availableHeight=Math.max(0,H-reservedTop-safeBottom);
-  const maxRByHeight=isMobile?availableHeight*0.38:Math.max(120,(H-safeBottom)/2);
+  const maxRByHeight=isMobile?availableHeight*0.48:Math.max(120,(H-safeBottom)/2);
   const CX=isMobile?W/2:W*0.64;
   const CY=isMobile?reservedTop+availableHeight/2:H*0.50;
   const R=Math.min(
-    isMobile?W*0.4:W*0.29,
+    isMobile?W*0.3:W*0.29,
     maxRByHeight,
     H*0.36
   );
