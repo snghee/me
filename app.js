@@ -1156,70 +1156,112 @@ function renderNewDoc() {
 }
 
 function openLocalDocument() {
-  const input = document.createElement('input');
-  input.type = 'file';
-  input.accept = '.md,.markdown,.txt,.html,.htm,.json,.csv,.xml,.yml,.yaml,.log,.pdf,.png,.jpg,.jpeg,.gif,.webp,.svg';
-  input.style.display = 'none';
-  document.body.appendChild(input);
+  document.getElementById('vault-load-overlay')?.remove();
 
-  input.addEventListener('change', async () => {
-    const file = input.files?.[0];
-    input.remove();
-    if (!file) return;
-    if (file.size > 20 * 1024 * 1024) {
-      showToast('❌ 20MB 이하의 문서만 불러올 수 있습니다.', true);
-      return;
-    }
+  const overlay = document.createElement('div');
+  overlay.id = 'vault-load-overlay';
+  overlay.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,.62);z-index:99999;display:flex;align-items:center;justify-content:center;';
 
-    document.querySelectorAll('.graph-controls').forEach(el => el.classList.remove('visible'));
-    const dash = document.getElementById('dashboard');
-    if (dash) dash.style.display = 'none';
+  const box = document.createElement('div');
+  box.style.cssText = 'background:white;border-radius:14px;width:520px;max-width:93vw;max-height:82vh;display:flex;flex-direction:column;box-shadow:0 24px 64px rgba(0,0,0,.45);overflow:hidden;';
 
-    const safeName = escHtml(file.name);
-    const lowerName = file.name.toLowerCase();
-    try {
-      if (lowerName.endsWith('.pdf')) {
-        const url = URL.createObjectURL(file);
-        contentEl.className = 'content markdown-body';
-        contentEl.innerHTML = `<div style="display:flex;flex-direction:column;height:100%;min-height:0;">
-          <div style="padding:12px 24px;background:#f8fafc;border-bottom:1px solid #e8edf2;">
-            <div style="font-size:11px;color:#999;">파일 > 불러오기</div>
-            <div style="font-size:15px;font-weight:600;color:#1e293b;">📕 ${safeName}</div>
-          </div>
-          <iframe src="${url}" style="flex:1;width:100%;border:none;" title="${safeName}"></iframe>
-        </div>`;
-        return;
-      }
+  const header = document.createElement('div');
+  header.style.cssText = 'padding:16px 20px 12px;border-bottom:1px solid #e2e8f0;';
+  const title = document.createElement('div');
+  title.style.cssText = 'display:flex;align-items:center;justify-content:space-between;font-size:16px;font-weight:700;color:#1e293b;';
+  title.textContent = '📥 옵시디안 볼트에서 불러오기';
+  const closeBtn = document.createElement('button');
+  closeBtn.textContent = '✕';
+  closeBtn.style.cssText = 'background:none;border:none;font-size:18px;cursor:pointer;color:#94a3b8;padding:0 4px;';
+  closeBtn.onclick = () => overlay.remove();
+  title.appendChild(closeBtn);
+  header.appendChild(title);
 
-      if (/\.(png|jpg|jpeg|gif|webp|svg)$/.test(lowerName)) {
-        const url = URL.createObjectURL(file);
-        contentEl.className = 'content markdown-body';
-        contentEl.innerHTML = `<div class="file-inner">
-          <div class="breadcrumb">파일 > 불러오기</div>
-          <h2 style="margin-bottom:16px">🖼️ ${safeName}</h2>
-          <img src="${url}" alt="${safeName}" style="max-width:100%;height:auto;border-radius:8px;box-shadow:0 4px 20px rgba(0,0,0,.1);">
-        </div>`;
-        return;
-      }
+  const search = document.createElement('input');
+  search.type = 'search';
+  search.placeholder = '파일 또는 폴더 검색';
+  search.style.cssText = 'width:100%;margin-top:12px;box-sizing:border-box;padding:9px 11px;border:1px solid #dbe3ec;border-radius:7px;font-size:13px;';
+  header.appendChild(search);
+  box.appendChild(header);
 
-      const text = await file.text();
-      contentEl.className = 'content markdown-body';
-      const body = /\.(md|markdown)$/.test(lowerName)
-        ? mdToHtml(text)
-        : `<pre style="white-space:pre-wrap;overflow-wrap:anywhere;font-size:13px;line-height:1.6;">${escHtml(text)}</pre>`;
-      contentEl.innerHTML = `<div class="file-inner">
-        <div class="breadcrumb">파일 > 불러오기</div>
-        <h2 style="margin-bottom:16px">📄 ${safeName}</h2>
-        ${body}
-      </div>`;
-      showToast(`✅ "${file.name}" 불러오기 완료`);
-    } catch (error) {
-      contentEl.innerHTML = `<div class="file-inner"><div class="breadcrumb">파일 > 불러오기</div><div class="err">❌ ${escHtml(error.message)}</div></div>`;
-    }
-  }, { once: true });
+  const list = document.createElement('div');
+  list.style.cssText = 'flex:1;overflow-y:auto;padding:10px 12px;min-height:260px;';
+  list.innerHTML = '<div style="text-align:center;padding:30px;color:#94a3b8;">⏳ 볼트 파일 목록을 불러오는 중...</div>';
+  box.appendChild(list);
 
-  input.addEventListener('cancel', () => input.remove(), { once: true });
-  input.click();
+  overlay.appendChild(box);
+  overlay.addEventListener('click', e => { if (e.target === overlay) overlay.remove(); });
+  document.body.appendChild(overlay);
+
+  fetch('/api/obsidian-files', { cache: 'no-store', credentials: 'same-origin' })
+    .then(async r => {
+      const data = await r.json().catch(() => ({}));
+      if (!r.ok) throw new Error(data.error || '옵시디안 볼트를 불러올 수 없습니다.');
+      return data;
+    })
+    .then(files => {
+      const vaultFiles = (Array.isArray(files) ? files : [])
+        .filter(file => typeof file.path === 'string' && /\.md$/i.test(file.path));
+
+      const renderList = () => {
+        const query = search.value.trim().toLowerCase();
+        const filtered = vaultFiles.filter(file =>
+          file.path.toLowerCase().includes(query) ||
+          (file.name || '').toLowerCase().includes(query)
+        );
+        list.innerHTML = '';
+        if (!filtered.length) {
+          list.innerHTML = '<div style="text-align:center;padding:30px;color:#94a3b8;">검색 결과가 없습니다.</div>';
+          return;
+        }
+        filtered
+          .sort((a, b) => a.path.localeCompare(b.path, 'ko'))
+          .forEach(file => {
+            const row = document.createElement('div');
+            row.style.cssText = 'display:flex;align-items:center;gap:8px;padding:8px 10px;border-radius:6px;cursor:pointer;color:#334155;font-size:13px;';
+            row.onmouseover = () => { row.style.background = '#eff6ff'; };
+            row.onmouseout = () => { row.style.background = ''; };
+            const name = document.createElement('span');
+            name.textContent = '📄 ' + file.path.replace(/\.md$/i, '');
+            row.appendChild(name);
+            row.onclick = async () => {
+              row.style.pointerEvents = 'none';
+              row.style.opacity = '.55';
+              try {
+                const r = await fetch(`/api/obsidian-file?path=${encodeURIComponent(file.path)}`, {
+                  cache: 'no-store',
+                  credentials: 'same-origin'
+                });
+                const data = await r.json().catch(() => ({}));
+                if (!r.ok) throw new Error(data.error || '볼트 파일을 열 수 없습니다.');
+
+                document.querySelectorAll('.graph-controls').forEach(el => el.classList.remove('visible'));
+                const dash = document.getElementById('dashboard');
+                if (dash) dash.style.display = 'none';
+                overlay.remove();
+                _editorMode = 'live';
+                _currentFilePath = null;
+                _currentFileSha = null;
+                _currentRawContent = data.content;
+                _currentFileName = file.name || file.path.split('/').pop();
+                _currentFileFolder = file.folder || (file.path.includes('/') ? file.path.split('/').slice(0, -1).join('/') : '루트');
+                renderEditor(_currentFileName, _currentFileFolder);
+                showToast(`✅ "${_currentFileName}" 불러오기 완료`);
+              } catch (error) {
+                row.style.pointerEvents = '';
+                row.style.opacity = '';
+                showToast('❌ ' + error.message, true);
+              }
+            };
+            list.appendChild(row);
+          });
+      };
+      search.addEventListener('input', renderList);
+      renderList();
+    })
+    .catch(error => {
+      list.innerHTML = `<div style="padding:24px;text-align:center;color:#dc2626;">❌ ${escHtml(error.message)}</div>`;
+    });
 }
 
 let _ndMode = 'live';
