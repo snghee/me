@@ -31,9 +31,10 @@ body { font-family:'Segoe UI',Tahoma,Geneva,Verdana,sans-serif; display:flex; fl
   padding:0 28px; height:60px;
   position:sticky; top:0; z-index:100;
   box-shadow:0 2px 8px rgba(0,0,0,.3);
+  min-width:0;
 }
-.navbar-brand { font-size:22px; font-weight:bold; margin-right:40px; white-space:nowrap; }
-.navbar-menu  { display:flex; align-items:center; gap:6px; flex:1; overflow-x:auto; }
+.navbar-brand { font-size:22px; font-weight:bold; margin-right:40px; white-space:nowrap; flex-shrink:0; }
+.navbar-menu  { display:flex; align-items:center; gap:6px; flex:1; min-width:0; overflow-x:auto; }
 .navbar-menu::-webkit-scrollbar { display:none; }
 
 /* ── 메뉴 버튼 ── */
@@ -55,6 +56,7 @@ body { font-family:'Segoe UI',Tahoma,Geneva,Verdana,sans-serif; display:flex; fl
   display:none;
   position:fixed;
   background:#2c3e50; min-width:200px;
+  max-width:min(320px, calc(100vw - 16px));
   border-radius:8px; box-shadow:0 8px 24px rgba(0,0,0,.3);
   z-index:99999; max-height:70vh; overflow-y:auto;
   scrollbar-width:thin; scrollbar-color:#4a6280 #2c3e50;
@@ -764,8 +766,10 @@ body { font-family:'Segoe UI',Tahoma,Geneva,Verdana,sans-serif; display:flex; fl
   .navbar {
     height:58px; padding:0 16px; background:rgba(18,34,52,.96);
     box-shadow:0 8px 24px rgba(15,23,42,.16);
+    gap:6px;
   }
-  .navbar-brand { font-size:18px; margin-right:12px; letter-spacing:.02em; }
+  .navbar-brand { font-size:18px; margin-right:auto; letter-spacing:.02em; min-width:0; overflow:hidden; text-overflow:ellipsis; }
+  #github-login-btn, #google-login-btn { flex-shrink:0; }
   #github-login-btn { margin-left:auto !important; padding:6px 8px !important; font-size:11px !important; }
   #google-login-btn { margin-left:6px !important; padding:7px 9px !important; }
   .graph-overlay-label { padding:34px 22px; }
@@ -797,9 +801,34 @@ body { font-family:'Segoe UI',Tahoma,Geneva,Verdana,sans-serif; display:flex; fl
 
 @media (max-width:768px) {
   .navbar-menu { display:none; }
-  .hamburger { display:block; }
+  .hamburger { display:block; flex-shrink:0; margin-left:2px; }
   .main-content { padding:24px 20px; }
   .two-col { grid-template-columns:1fr; }
   .file-inner { padding:20px 16px; }
   .stats-grid { grid-template-columns:repeat(3,1fr); gap:8px; }
+}
+
+.hamburger:focus-visible,
+.drawer-close:focus-visible,
+.drawer-folder:focus-visible,
+.drawer-item:focus-visible {
+  outline:2px solid #93c5fd;
+  outline-offset:-2px;
+}
+
+.mobile-drawer {
+  width:min(280px, 85vw);
+  right:calc(-1 * min(280px, 85vw));
+  max-width:100vw;
+  box-sizing:border-box;
+  padding-bottom:calc(20px + env(safe-area-inset-bottom));
+}
+
+@media (max-width:560px) {
+  #github-login-btn, #google-login-btn { width:34px; height:34px; justify-content:center; padding:0 !important; border-radius:50%; }
+  #github-login-btn .login-label, #google-login-btn .login-label { display:none; }
+  #github-login-btn::before { content:"GH"; font-size:10px; font-weight:700; }
+  #google-login-btn::before { content:"G"; font-size:12px; font-weight:700; }
+  #google-login-btn { margin-left:0 !important; }
+  .navbar-brand { font-size:16px; }
 }

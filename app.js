@@ -119,7 +119,7 @@ function showGitHubHostingNotice() {
 async function updateGithubAuthButton() {
   const btn = document.getElementById('github-login-btn');
   if (!btn) return;
-  btn.textContent = 'GitHub 로그인';
+  btn.innerHTML = '<span class="login-label">GitHub 로그인</span>';
   btn.title = 'GitHub 계정으로 로그인';
   if (isGitHubPagesDeployment()) {
     btn.title = 'Node 호스팅 배포가 필요한 GitHub 로그인';
@@ -133,7 +133,7 @@ async function updateGithubAuthButton() {
     if (response.status === 401) return;
     if (!response.ok) throw new Error(`인증 상태 조회 실패 (${response.status})`);
     const { login } = await response.json();
-    btn.textContent = `GitHub: ${login}`;
+    btn.innerHTML = `<span class="login-label">GitHub: ${escHtml(login)}</span>`;
     btn.title = 'GitHub 로그아웃';
     btn.onclick = async () => {
       if (!confirm('GitHub에서 로그아웃하시겠습니까?')) return;
@@ -178,6 +178,7 @@ function updateNavbarLoginBtn() {
     const image = createGoogleProfileImage(_driveUserInfo.picture, 22);
     if (image) { image.style.marginRight = '6px'; image.style.verticalAlign = 'middle'; btn.appendChild(image); }
     const label = document.createElement('span');
+    label.className = 'login-label';
     label.style.fontSize = '13px';
     label.textContent = _driveUserInfo.name || _driveUserInfo.email || '로그인됨';
     btn.appendChild(label);
@@ -187,6 +188,7 @@ function updateNavbarLoginBtn() {
     };
   } else {
     const label = document.createElement('span');
+    label.className = 'login-label';
     label.style.fontSize = '13px';
     label.textContent = '🔑 Google 로그인';
     btn.appendChild(label);
@@ -397,8 +399,18 @@ function renderMenu() {
         if (!isOpen) {
           // position:fixed 이므로 버튼 위치 계산
           const btnRect = document.getElementById('btn-' + capturedId).getBoundingClientRect();
-          capturedDd.style.top  = btnRect.bottom + 4 + 'px';
-          capturedDd.style.left = btnRect.left + 'px';
+          const gap = 4;
+          const viewportWidth = window.innerWidth;
+          const viewportHeight = window.innerHeight;
+          const dropdownWidth = Math.min(320, viewportWidth - 16);
+          const left = Math.max(8, Math.min(btnRect.left, viewportWidth - dropdownWidth - 8));
+          const availableBelow = viewportHeight - btnRect.bottom - gap - 8;
+          const top = availableBelow >= 220
+            ? btnRect.bottom + gap
+            : Math.max(8, btnRect.top - 220);
+          capturedDd.style.width = dropdownWidth + 'px';
+          capturedDd.style.top  = top + 'px';
+          capturedDd.style.left = left + 'px';
           capturedDd.classList.add('open');
           document.getElementById('btn-' + capturedId).classList.add('open');
           openId = capturedId;
@@ -1703,12 +1715,16 @@ function renderIntroStats() {
 
 /* ── 모바일 ── */
 function toggleDrawer() {
-  document.getElementById('mobileDrawer').classList.toggle('open');
-  document.getElementById('mobileOverlay').classList.toggle('show');
+  const drawer = document.getElementById('mobileDrawer');
+  const overlay = document.getElementById('mobileOverlay');
+  const isOpen = drawer.classList.toggle('open');
+  overlay.classList.toggle('show', isOpen);
+  document.querySelector('.hamburger')?.setAttribute('aria-expanded', String(isOpen));
 }
 function closeDrawer() {
   document.getElementById('mobileDrawer').classList.remove('open');
   document.getElementById('mobileOverlay').classList.remove('show');
+  document.querySelector('.hamburger')?.setAttribute('aria-expanded', 'false');
 }
 
 // showDashboard: 위에서 정의됨
