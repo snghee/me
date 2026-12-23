@@ -1198,42 +1198,12 @@ function openLocalDocument() {
   treeWrap.style.cssText = 'flex:1;overflow-y:auto;padding:10px 12px;min-height:200px;';
   box.appendChild(treeWrap);
 
-  const selBar = document.createElement('div');
-  selBar.style.cssText = 'padding:8px 20px;background:#eff6ff;font-size:12px;color:#2563eb;min-height:34px;flex-shrink:0;display:none;border-top:1px solid #dbeafe;';
-  box.appendChild(selBar);
 
-  const footer = document.createElement('div');
-  footer.style.cssText = 'padding:12px 20px;border-top:1px solid #e2e8f0;display:flex;gap:10px;justify-content:flex-end;flex-shrink:0;';
-  const cancelBtn = document.createElement('button');
-  cancelBtn.textContent = '취소';
-  cancelBtn.style.cssText = 'padding:8px 18px;border:1px solid #e2e8f0;border-radius:7px;background:white;cursor:pointer;font-size:14px;';
-  cancelBtn.onclick = () => overlay.remove();
-  const loadBtn = document.createElement('button');
-  loadBtn.textContent = '불러오기';
-  loadBtn.disabled = true;
-  loadBtn.style.cssText = 'padding:8px 20px;border:1px solid #e2e8f0;border-radius:7px;background:#f1f5f9;color:#94a3b8;cursor:not-allowed;font-size:14px;font-weight:600;';
-  footer.appendChild(cancelBtn);
-  footer.appendChild(loadBtn);
-  box.appendChild(footer);
 
   overlay.appendChild(box);
   overlay.addEventListener('click', e => { if (e.target === overlay) overlay.remove(); });
   document.body.appendChild(overlay);
 
-  let selectedFile = null;
-  function setSelected(file) {
-    selectedFile = file;
-    if (!file) {
-      selBar.style.display = 'none';
-      loadBtn.disabled = true;
-      loadBtn.style.cssText = 'padding:8px 20px;border:1px solid #e2e8f0;border-radius:7px;background:#f1f5f9;color:#94a3b8;cursor:not-allowed;font-size:14px;font-weight:600;';
-      return;
-    }
-    selBar.style.display = 'block';
-    selBar.textContent = `선택: ${file.path || file.name}`;
-    loadBtn.disabled = false;
-    loadBtn.style.cssText = 'padding:8px 20px;border:1px solid #2563eb;border-radius:7px;background:#2563eb;color:white;cursor:pointer;font-size:14px;font-weight:600;';
-  }
 
   function highlightRow(row) {
     treeWrap.querySelectorAll('[data-sel]').forEach(el => {
@@ -1247,7 +1217,6 @@ function openLocalDocument() {
   }
 
   async function switchTab(key) {
-    setSelected(null);
     [tabObs, tabDrive].forEach(tab => {
       const active = tab.dataset.tabKey === key;
       tab.style.color = active ? '#2563eb' : '#94a3b8';
@@ -1273,7 +1242,8 @@ function openLocalDocument() {
         const row = document.createElement('div');
         row.style.cssText = `display:flex;align-items:center;padding:6px ${indent}px;border-radius:6px;cursor:pointer;font-size:13px;color:#334155;gap:7px;`;
         row.innerHTML = '<span style="opacity:.6;font-size:12px">📄</span><span>' + escHtml(file.name) + '</span>';
-        row.onclick = () => { highlightRow(row); setSelected(file); };
+        row.onclick = () => { highlightRow(row); };
+        row.ondblclick = () => { highlightRow(row); loadSelectedDocument(file); };
         return row;
       };
 
@@ -1327,7 +1297,8 @@ function openLocalDocument() {
         const row = document.createElement('div');
         row.style.cssText = `display:flex;align-items:center;padding:7px ${indent}px;border-radius:6px;cursor:pointer;font-size:13px;color:#334155;gap:7px;`;
         row.innerHTML = `<span style="opacity:.7;font-size:12px">${file.isFolder ? '📁' : '📄'}</span><span>${escHtml(file.name)}</span>`;
-        row.onclick = () => { highlightRow(row); setSelected(file); };
+        row.onclick = () => { highlightRow(row); };
+        row.ondblclick = () => { highlightRow(row); loadSelectedDocument(file); };
         return row;
       };
       const mkFolderRow = (folder, container, indent = 10) => {
@@ -1366,10 +1337,7 @@ function openLocalDocument() {
     }
   }
 
-  loadBtn.onclick = async () => {
-    if (!selectedFile) return;
-    loadBtn.disabled = true;
-    loadBtn.textContent = '불러오는 중...';
+  async function loadSelectedDocument(selectedFile) {
     try {
       let text = '';
       let name = selectedFile.name;
@@ -1401,11 +1369,9 @@ function openLocalDocument() {
       renderEditor(name, folder);
       showToast(`✅ "${name}" 불러오기 완료`);
     } catch (error) {
-      loadBtn.disabled = false;
-      loadBtn.textContent = '불러오기';
       showToast('❌ ' + error.message, true);
     }
-  };
+  }
 
   switchTab('obs');
 }
