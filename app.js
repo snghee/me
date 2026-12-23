@@ -231,18 +231,6 @@ async function githubProxyRequest(url, options = {}) {
   return response;
 }
 
-/** private_vault의 my_token 폴더 파일 목록 */
-async function pvGetTree() {
-  const response = await githubProxyRequest('/api/github/private-vault/tree');
-  return response.json();
-}
-
-/** private_vault 파일 raw 내용 읽기 */
-async function pvGetRawFile(path) {
-  const response = await githubProxyRequest(`/api/github/private-vault/file?path=${encodeURIComponent(path)}`);
-  return response.text();
-}
-
 // GitHub API 헬퍼
 async function ghGetTree() {
   const r = await fetch(
@@ -1090,79 +1078,6 @@ async function populateObsidianMenu(dd) {
         list.appendChild(item);
       });
     });
-    /* ── 🔒 private_vault / my_token 섹션 ── */
-    const pvSep = document.createElement('div');
-    pvSep.style.cssText = 'padding:7px 14px 5px;font-size:10px;color:rgba(255,255,255,0.3);letter-spacing:1px;text-transform:uppercase;border-top:1px solid rgba(255,255,255,0.08);margin-top:4px;display:flex;align-items:center;gap:6px;';
-    pvSep.innerHTML = '🔒 Private Vault · my_token';
-    dd.appendChild(pvSep);
-
-    /* 로딩 표시 */
-    const pvLoading = document.createElement('div');
-    pvLoading.className = 'dd-item';
-    pvLoading.style.cssText = 'color:rgba(255,255,255,0.35);font-size:12px;padding:6px 16px;';
-    pvLoading.textContent = '⏳ 불러오는 중...';
-    dd.appendChild(pvLoading);
-
-    try {
-      const pvFiles = await pvGetTree();
-      pvLoading.remove();
-
-      if (!pvFiles.length) {
-        const emptyEl = document.createElement('div');
-        emptyEl.className = 'dd-item';
-        emptyEl.style.cssText = 'color:rgba(255,255,255,0.3);font-size:12px;padding:6px 16px;';
-        emptyEl.textContent = '(my_token 폴더가 비어 있음)';
-        dd.appendChild(emptyEl);
-      } else {
-        pvFiles.forEach(f => {
-          const parts = f.path.split('/');
-          const fname = parts[parts.length - 1].replace(/\.md$/, '');
-          const item = makeDdItem('🔑 ' + fname, async () => {
-            closeAll();
-            /* 대시보드 숨기기 */
-            const dash = document.getElementById('dashboard');
-            if (dash) dash.style.display = 'none';
-            document.querySelectorAll('.graph-controls').forEach(el => el.classList.remove('visible'));
-            contentEl.innerHTML = `<div class="file-inner"><div class="breadcrumb">private_vault > my_token > ${escHtml(fname)}</div><div class="loading"><div class="loading-spinner"></div></div></div>`;
-            try {
-              const raw = await pvGetRawFile(f.path);
-              contentEl.className = 'content markdown-body';
-              contentEl.innerHTML = `<div class="file-inner">
-                <div class="breadcrumb">🔒 private_vault > my_token > ${escHtml(fname)}</div>
-                <h2 style="margin-bottom:16px;display:flex;align-items:center;gap:8px;">
-                  <span style="font-size:14px;background:#fef3c7;color:#92400e;padding:3px 8px;border-radius:4px;font-size:11px;font-weight:700;">PRIVATE</span>
-                  🔑 ${escHtml(fname)}
-                </h2>
-                ${f.path.endsWith('.md') ? mdToHtml(raw) : `<pre style="white-space:pre-wrap;font-size:13px;">${escHtml(raw)}</pre>`}
-              </div>`;
-            } catch(err) {
-              contentEl.innerHTML = `<div class="file-inner"><div class="err">❌ ${escHtml(err.message)}</div></div>`;
-            }
-          });
-          item.style.cssText += ';color:rgba(255,220,100,0.85);font-size:13px;';
-          dd.appendChild(item);
-        });
-      }
-    } catch(pvErr) {
-      pvLoading.remove();
-      const errEl = document.createElement('div');
-      errEl.style.cssText = 'padding:6px 16px;font-size:11px;color:#f87171;';
-      errEl.textContent = '❌ ' + pvErr.message;
-      dd.appendChild(errEl);
-      if (pvErr.message.includes('GitHub 로그인')) {
-        const loginBtn = makeDdItem('🔐 GitHub 로그인', () => {
-          closeAll();
-          if (isGitHubPagesDeployment()) {
-            showGitHubHostingNotice();
-          } else {
-            window.location.assign('/auth/github');
-          }
-        });
-        loginBtn.style.cssText += ';color:#64b5f6;font-size:12px;';
-        dd.appendChild(loginBtn);
-      }
-    }
-
   } catch(e) { dd.innerHTML=`<div class="dd-item" style="color:#e74c3c">⚠️ GitHub 로드 실패: ${escHtml(e.message)}</div>`; }
 }
 
