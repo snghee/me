@@ -1,4 +1,4 @@
-# SBJ DNX 내부 자료 포털
+# MindWeave 내부 자료 포털
 
 Obsidian Markdown 문서를 그래프로 탐색하고 브라우저에서 읽고 편집하기 위한 포털입니다. 정적 프런트엔드는 공개 `snghee/Obsidian` 저장소를 조회하고, Express 서버는 GitHub OAuth, 비공개 저장소 접근, 문서 변경 및 선택적 로컬 Vault API를 담당합니다.
 

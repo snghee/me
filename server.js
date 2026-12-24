@@ -142,7 +142,7 @@ async function githubApiRequest(apiPath, options = {}) {
             Accept: 'application/vnd.github+json',
             Authorization: `Bearer ${GITHUB_TOKEN}`,
             'X-GitHub-Api-Version': '2022-11-28',
-            'User-Agent': 'SBJ-DNX-Portal',
+            'User-Agent': 'MindWeave-Portal',
             ...(options.headers || {}),
         },
     });
@@ -222,7 +222,7 @@ app.get('/auth/github/callback', async (req, res) => {
                 Accept: 'application/vnd.github+json',
                 Authorization: `Bearer ${tokenData.access_token}`,
                 'X-GitHub-Api-Version': '2022-11-28',
-                'User-Agent': 'SBJ-DNX-Portal',
+                'User-Agent': 'MindWeave-Portal',
             },
         });
         const userData = await userResponse.json();

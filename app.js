@@ -382,7 +382,7 @@ function showDashboard() {
     <div class="hero-graph" id="graph-wrap">
       <div class="graph-overlay-label">
         <div class="hero-copy">
-          <div class="hero-eyebrow">SBJ DNX · KNOWLEDGE SPACE</div>
+          <div class="hero-eyebrow">MindWeave · KNOWLEDGE SPACE</div>
           <h1 class="hero-title">생각이 연결되는<br>나만의 지식 공간</h1>
           <p class="hero-description">노트와 아이디어가 이어지는 모습을 둘러보세요. 그래프의 노드를 선택하면 해당 문서를 열 수 있습니다.</p>
         </div>
